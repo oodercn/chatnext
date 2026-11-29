@@ -30,6 +30,17 @@ chatnext:
     # stdio 可执行文件白名单，默认空表示禁止启动本地 MCP 进程
     allowed-commands: []
     servers: []
+  tools:
+    file:
+      # 单文件读写上限（字节）
+      max-bytes: ${CHATNEXT_FILE_MAX_BYTES:1048576}
+    http:
+      # http.post 域名白名单；为空表示全部拒绝，支持精确域名或 example.com 后缀
+      allowed-hosts: []
+    shell:
+      # 默认关闭；开启后仍需配置 allowed-commands
+      enabled: ${CHATNEXT_SHELL_ENABLED:false}
+      allowed-commands: []
 
 logging:
   level:

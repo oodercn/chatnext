@@ -66,25 +66,26 @@ curl -X POST "https://gitee.com/api/v5/repos/ooderCN/chatnext/issues" \
 
 ## CORE-02 工具扩展 3→8
 
-**标签**：`area/core` `prio/p0` `scope/5.1`
+**标签**：`area/core` `prio/p0` `scope/5.1` · **状态：已完成**
 
 **背景**：只有只读工具，任务无法真正落地。
 
 **交付**
 
-- [ ] `file.list`：列目录，限制 `CHATNEXT_WORK_DIR`
-- [ ] `file.write`：覆盖写，限制工作目录，单文件大小上限
-- [ ] `file.patch`：按行区间替换，失败不落盘
-- [ ] `http.post`：域名白名单、请求体大小上限、超时
-- [ ] `json.query`：JSONPath 子集，纯本地计算
-- [ ] `shell`：实现但默认 `chatnext.tools.shell.enabled=false`
-- [ ] 所有工具补充参数 schema 与错误码
+- [x] `file.list`：列目录，限制 `CHATNEXT_WORK_DIR`
+- [x] `file.write`：覆盖写，限制工作目录，单文件大小上限（默认 1 MiB）
+- [x] `file.patch`：按行区间替换，临时文件 + 原子替换，失败不落盘
+- [x] `http.post`：域名白名单（`chatnext.tools.http.allowed-hosts`）、请求体上限、20s 超时
+- [x] `json.query`：支持 `a.b[0].c` 路径，纯本地计算
+- [x] `shell`：`@ConditionalOnProperty`，`chatnext.tools.shell.enabled=false` 时不注册；开启后仍需命令白名单
+- [x] 所有工具补充参数 schema 与错误提示
 
 **验收**
 
-- 8 个工具均有单测；写操作越权（`../`、绝对路径、符号链接）全部拒绝
-- `http.post` 对非白名单域名返回拒绝，且不带出请求体
-- `shell` 默认不可用，开启后仍需工作目录隔离
+- [x] 8 个启用工具均有单测（`ToolExpansionTest` 8 例 + 既有 `ToolSafetyTest`）
+- [x] 写操作越权（`../`、绝对路径）拒绝；大小超限拒绝
+- [x] `http.post` 非白名单域名拒绝，且不发送请求体
+- [x] `shell` 默认不注册，开启后仍受命令白名单与工作目录约束
 
 **依赖**：CORE-01（统一注册表）
 
@@ -92,7 +93,7 @@ curl -X POST "https://gitee.com/api/v5/repos/ooderCN/chatnext/issues" \
 
 ## CORE-03 多模型配置与路由
 
-**标签**：`area/core` `prio/p0` `scope/5.1` · **状态：核心链路已完成，降级/预算待做**
+**标签**：`area/core` `prio/p0` `scope/5.1` · **状态：已完成（前端管理页待做）**
 
 **已完成（SDK）**
 

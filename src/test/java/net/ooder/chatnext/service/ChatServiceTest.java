@@ -2,6 +2,7 @@ package net.ooder.chatnext.service;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import net.ooder.chatnext.config.ChatNextProperties;
+import net.ooder.chatnext.config.ToolProperties;
 import net.ooder.chatnext.llm.LlmClient;
 import net.ooder.chatnext.model.LlmResult;
 import net.ooder.chatnext.model.LlmSettings;
@@ -49,7 +50,7 @@ class ChatServiceTest {
         store.init();
         LlmSettingsStore settings = new LlmSettingsStore(properties, mapper);
         settings.init();
-        FileReadTool fileRead = new FileReadTool(properties);
+        FileReadTool fileRead = new FileReadTool(properties, new ToolProperties());
         fileRead.init();
         ToolRegistry registry = new ToolRegistry(
                 List.of(new TimeTool(), new HttpFetchTool(), fileRead), mapper);
@@ -84,7 +85,7 @@ class ChatServiceTest {
         store.init();
         LlmSettingsStore settings = new LlmSettingsStore(properties, mapper);
         settings.init();
-        FileReadTool fileRead = new FileReadTool(properties);
+        FileReadTool fileRead = new FileReadTool(properties, new ToolProperties());
         fileRead.init();
         ToolRegistry registry = new ToolRegistry(
                 List.of(new TimeTool(), new HttpFetchTool(), fileRead), mapper);
@@ -119,7 +120,7 @@ class ChatServiceTest {
         store.init();
         LlmSettingsStore settings = new LlmSettingsStore(properties, mapper);
         settings.init();
-        FileReadTool fileRead = new FileReadTool(properties);
+        FileReadTool fileRead = new FileReadTool(properties, new ToolProperties());
         fileRead.init();
         ToolRegistry registry = new ToolRegistry(
                 List.of(new TimeTool(), new HttpFetchTool(), fileRead), mapper);

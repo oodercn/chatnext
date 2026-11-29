@@ -2,6 +2,7 @@ package net.ooder.chatnext.service.tool;
 
 import jakarta.annotation.PostConstruct;
 import net.ooder.chatnext.config.ChatNextProperties;
+import net.ooder.chatnext.config.ToolProperties;
 import org.springframework.stereotype.Component;
 
 import java.io.IOException;
@@ -18,18 +19,17 @@ public class FileReadTool implements Tool {
     private static final int DEFAULT_MAX_BYTES = 64 * 1024;
 
     private final ChatNextProperties properties;
-    private Path workDir;
-    private Path realWorkDir;
+    private final ToolProperties tools;
+    private ToolSandbox sandbox;
 
-    public FileReadTool(ChatNextProperties properties) {
+    public FileReadTool(ChatNextProperties properties, ToolProperties tools) {
         this.properties = properties;
+        this.tools = tools;
     }
 
     @PostConstruct
     public void init() throws IOException {
-        workDir = Path.of(properties.getWorkDir()).toAbsolutePath().normalize();
-        Files.createDirectories(workDir);
-        realWorkDir = workDir.toRealPath();
+        sandbox = new ToolSandbox(properties);
     }
 
     @Override
@@ -57,23 +57,11 @@ public class FileReadTool implements Tool {
     @Override
     public String execute(Map<String, Object> arguments) throws Exception {
         String rawPath = String.valueOf(arguments.getOrDefault("path", "")).trim();
-        if (rawPath.isEmpty()) {
-            throw new IllegalArgumentException("path is required");
-        }
         int maxBytes = arguments.get("maxBytes") instanceof Number n ? n.intValue() : DEFAULT_MAX_BYTES;
-        maxBytes = Math.max(1, Math.min(maxBytes, 512 * 1024));
+        maxBytes = Math.max(1, Math.min(maxBytes, DEFAULT_MAX_BYTES * 8));
+        maxBytes = Math.min(maxBytes, tools.getFile().getMaxBytes());
 
-        Path requested = workDir.resolve(rawPath).normalize();
-        if (!requested.startsWith(workDir)) {
-            throw new IllegalArgumentException("path escapes the workspace: " + rawPath);
-        }
-        if (!Files.exists(requested)) {
-            throw new IllegalArgumentException("file not found: " + rawPath);
-        }
-        Path real = requested.toRealPath();
-        if (!real.startsWith(realWorkDir)) {
-            throw new IllegalArgumentException("path escapes the workspace after resolving links: " + rawPath);
-        }
+        Path real = sandbox.resolveExisting(rawPath);
         if (Files.isDirectory(real)) {
             throw new IllegalArgumentException("path is a directory: " + rawPath);
         }

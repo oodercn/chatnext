@@ -78,6 +78,8 @@ docker compose up --build
 | `CHATNEXT_LLM_API_KEY` | 空 | 首次启动的默认密钥 |
 | `CHATNEXT_TOKEN_BUDGET` | `8000` | 单轮上下文 token 预算，超出后截断最旧历史 |
 | `CHATNEXT_MCP_ENABLED` | `true` | 是否启用 MCP 客户端 |
+| `CHATNEXT_FILE_MAX_BYTES` | `1048576` | 文件工具单文件读写上限 |
+| `CHATNEXT_SHELL_ENABLED` | `false` | 是否注册 shell 工具（仍需命令白名单） |
 
 `CHATNEXT_LLM_*` 只在配置文件不存在时生效；之后以界面保存的配置为准。
 
@@ -128,7 +130,10 @@ SSE 事件见 [contracts/events.contract.json](contracts/events.contract.json) �
 ## 工具安全
 
 - `http.fetch` 只允许 http/https，拒绝回环、私网、链路本地地址，不跟随重定向。
-- `file.read` 只能读取 `CHATNEXT_WORK_DIR` 下的文件，拒绝路径穿越与符号链接逃逸。
+- `http.post` 还需命中 `chatnext.tools.http.allowed-hosts` 白名单；未配置时默认拒绝。
+- `file.read` / `file.list` / `file.write` / `file.patch` 只能访问 `CHATNEXT_WORK_DIR`，拒绝路径穿越与符号链接逃逸；写入受 `CHATNEXT_FILE_MAX_BYTES` 限制。
+- `json.query` 纯本地计算，不访问网络。
+- `shell` 默认不注册；设置 `CHATNEXT_SHELL_ENABLED=true` 后仍需在 `chatnext.tools.shell.allowed-commands` 中显式放行命令。
 - `time.now` 无参数。
 
 ## MCP 工具

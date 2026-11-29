@@ -1,6 +1,7 @@
 package net.ooder.chatnext.service.tool;
 
 import net.ooder.chatnext.config.ChatNextProperties;
+import net.ooder.chatnext.config.ToolProperties;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
@@ -24,7 +25,7 @@ class ToolSafetyTest {
 
         ChatNextProperties properties = new ChatNextProperties();
         properties.setWorkDir(work.toString());
-        FileReadTool tool = new FileReadTool(properties);
+        FileReadTool tool = new FileReadTool(properties, new ToolProperties());
         tool.init();
 
         String result = tool.execute(Map.of("path", "notes.txt"));
@@ -39,7 +40,7 @@ class ToolSafetyTest {
 
         ChatNextProperties properties = new ChatNextProperties();
         properties.setWorkDir(work.toString());
-        FileReadTool tool = new FileReadTool(properties);
+        FileReadTool tool = new FileReadTool(properties, new ToolProperties());
         tool.init();
 
         assertThrows(IllegalArgumentException.class, () -> tool.execute(Map.of("path", "../secret.txt")));

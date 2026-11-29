@@ -2,7 +2,6 @@ package net.ooder.chatnext.service.tool;
 
 import org.springframework.stereotype.Component;
 
-import java.net.InetAddress;
 import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
@@ -64,7 +63,7 @@ public class HttpFetchTool implements Tool {
         if (host == null || host.isBlank()) {
             throw new IllegalArgumentException("url host is missing");
         }
-        rejectPrivateHost(host);
+        HostGuard.rejectPrivate(host);
 
         HttpRequest request = HttpRequest.newBuilder(uri)
                 .timeout(Duration.ofSeconds(15))
@@ -91,21 +90,5 @@ public class HttpFetchTool implements Tool {
             text = text.substring(0, maxChars) + "\n...[truncated]";
         }
         return "HTTP " + response.statusCode() + "\nContent-Type: " + contentType + "\n\n" + text;
-    }
-
-    private void rejectPrivateHost(String host) throws Exception {
-        String normalized = host.toLowerCase();
-        if (normalized.equals("localhost") || normalized.endsWith(".local") || normalized.endsWith(".internal")) {
-            throw new IllegalArgumentException("private host is not allowed");
-        }
-        for (InetAddress address : InetAddress.getAllByName(host)) {
-            if (address.isAnyLocalAddress()
-                    || address.isLoopbackAddress()
-                    || address.isLinkLocalAddress()
-                    || address.isSiteLocalAddress()
-                    || address.isMulticastAddress()) {
-                throw new IllegalArgumentException("private address is not allowed: " + address.getHostAddress());
-            }
-        }
     }
 }
