@@ -1,0 +1,13 @@
+chatnext
+Copyright (c) 2026 Ooder Team
+
+This product includes third-party software:
+
+- Spring Boot 3.5.3 — Apache License 2.0
+- Spring Framework — Apache License 2.0
+- Apache Tomcat — Apache License 2.0
+- Jackson — Apache License 2.0
+- sqlite-jdbc 3.46.1.0 — Apache License 2.0
+- SQLite — Public Domain
+
+Full license texts are available from the respective upstream projects.
