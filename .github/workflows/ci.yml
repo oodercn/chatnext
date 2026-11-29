@@ -1,0 +1,25 @@
+name: ci
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '25'
+          cache: maven
+      - name: Test
+        run: mvn -B test
+      - name: Guard internal information
+        run: |
+          set -e
+          ! grep -RIn --exclude-dir=target --exclude-dir=.git --exclude-dir=.github \
+            -E 'jzss\.bjwzjy\.com|110\.249\.131\.123|172\.16\.1\.13|113\.0\.53\.128|192\.168\.3\.95|18618267247' .
+          ! grep -RIn --exclude-dir=target --exclude-dir=.git --exclude-dir=.github \
+            -E '资金日报|报销直付|业财对账|往来管家|税务雷达|凭证引擎|银行流水|承德|丰通|翔睿|华兰' .

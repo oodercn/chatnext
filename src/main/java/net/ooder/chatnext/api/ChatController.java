@@ -1,0 +1,96 @@
+package net.ooder.chatnext.api;
+
+import net.ooder.chatnext.model.AgentInfo;
+import net.ooder.chatnext.model.Conversation;
+import net.ooder.chatnext.model.Message;
+import net.ooder.chatnext.model.ToolInfo;
+import net.ooder.chatnext.service.ChatService;
+import net.ooder.chatnext.service.ToolRegistry;
+import net.ooder.chatnext.store.LlmSettingsStore;
+import net.ooder.chatnext.store.SqliteStore;
+import org.springframework.http.MediaType;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
+
+import java.util.List;
+import java.util.Map;
+
+@RestController
+@RequestMapping("/api/chat")
+public class ChatController {
+
+    private final ChatService chatService;
+    private final SqliteStore store;
+    private final ToolRegistry tools;
+    private final LlmSettingsStore settingsStore;
+
+    public ChatController(ChatService chatService, SqliteStore store, ToolRegistry tools,
+                          LlmSettingsStore settingsStore) {
+        this.chatService = chatService;
+        this.store = store;
+        this.tools = tools;
+        this.settingsStore = settingsStore;
+    }
+
+    @PostMapping("/conversations")
+    public Conversation createConversation(@RequestBody(required = false) CreateConversationRequest request) {
+        String title = request == null ? null : request.title();
+        return store.createConversation(title);
+    }
+
+    @GetMapping("/conversations")
+    public List<Conversation> conversations() {
+        return store.listConversations();
+    }
+
+    @GetMapping("/conversations/{id}/messages")
+    public List<Message> messages(@PathVariable String id) {
+        return store.listMessages(id, 500);
+    }
+
+    @GetMapping("/agents")
+    public List<AgentInfo> agents() {
+        return chatService.agents();
+    }
+
+    @GetMapping("/tools")
+    public List<ToolInfo> tools() {
+        return tools.list();
+    }
+
+    @GetMapping("/models")
+    public List<Map<String, Object>> models() {
+        var settings = settingsStore.get();
+        return List.of(Map.of(
+                "id", settings.model(),
+                "name", settings.model(),
+                "provider", settings.provider(),
+                "active", true));
+    }
+
+    @GetMapping(value = "/stream", produces = MediaType.TEXT_EVENT_STREAM_VALUE)
+    public SseEmitter stream(@RequestParam(required = false) String conversationId,
+                             @RequestParam String message,
+                             @RequestParam(required = false, defaultValue = "general") String agentId) {
+        return chatService.stream(conversationId, message, agentId);
+    }
+
+    @PostMapping("/confirm")
+    public Map<String, Object> confirm(@RequestBody(required = false) Map<String, Object> request) {
+        return Map.of("ok", true, "message", "confirm is reserved for the MVP");
+    }
+
+    @GetMapping("/health")
+    public Map<String, Object> health() {
+        return Map.of("ok", true, "service", "chatnext", "version", "5.0.0");
+    }
+
+    public record CreateConversationRequest(String title) {
+    }
+}

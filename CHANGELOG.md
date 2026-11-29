@@ -1,0 +1,22 @@
+# Changelog
+
+## [5.0.0] - 2026-11-29
+
+### Added
+
+- 独立对话工作台 UI：会话列表、流式对话、任务面板、工具面板。
+- 固定令牌鉴权，单用户本地运行。
+- SQLite 持久化：会话、消息、事件。
+- 内置 Ollama 与外接 OpenAI 兼容接口，独立 LLM 配置界面与连通性测试。
+- 三个工具：`time.now`、`http.fetch`、`file.read`。
+- SSE 契约 `contracts/events.contract.json` 与契约测试。
+- Dockerfile、docker-compose、Quickstart。
+
+### Security
+
+- `http.fetch` 拒绝回环/私网/链路本地地址，不跟随重定向。
+- `file.read` 限制在工作目录内，拒绝路径穿越与符号链接逃逸。
+
+### Notes
+
+- RBAC 与审计不在 MVP；按计划在 M4 以 MIT 开源。

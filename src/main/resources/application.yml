@@ -1,0 +1,25 @@
+server:
+  port: ${PORT:8080}
+  compression:
+    enabled: true
+
+spring:
+  application:
+    name: chatnext
+  mvc:
+    async:
+      request-timeout: ${CHATNEXT_SSE_TIMEOUT_MS:300000}
+
+chatnext:
+  token: ${CHATNEXT_TOKEN:dev-token}
+  db-path: ${CHATNEXT_DB_PATH:./data/chatnext.db}
+  settings-path: ${CHATNEXT_SETTINGS_PATH:./data/llm-settings.json}
+  work-dir: ${CHATNEXT_WORK_DIR:./workspace}
+  max-history: ${CHATNEXT_MAX_HISTORY:20}
+  max-tool-rounds: ${CHATNEXT_MAX_TOOL_ROUNDS:3}
+  sse-timeout-ms: ${CHATNEXT_SSE_TIMEOUT_MS:300000}
+
+logging:
+  level:
+    root: INFO
+    net.ooder.chatnext: INFO

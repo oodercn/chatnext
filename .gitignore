@@ -1,0 +1,9 @@
+target/
+data/
+workspace/*
+!workspace/README.md
+.idea/
+*.iml
+*.log
+.env
+.DS_Store

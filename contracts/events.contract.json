@@ -1,0 +1,56 @@
+{
+  "version": "2.0",
+  "channel": "chat",
+  "description": "chatnext MVP SSE contract. Events are sent by name and carry JSON data.",
+  "events": {
+    "connected": {
+      "data": {
+        "conversationId": "string",
+        "userMessageId": "string"
+      }
+    },
+    "thinking": {
+      "data": {
+        "text": "string"
+      }
+    },
+    "step": {
+      "data": {
+        "id": "string",
+        "title": "string",
+        "status": "running|done|error"
+      }
+    },
+    "tool_call": {
+      "data": {
+        "id": "string",
+        "name": "string",
+        "arguments": "string",
+        "status": "running|done|error",
+        "result": "string (optional)"
+      }
+    },
+    "token": {
+      "data": {
+        "text": "string"
+      }
+    },
+    "progress": {
+      "data": {
+        "text": "string"
+      }
+    },
+    "complete": {
+      "data": {
+        "conversationId": "string",
+        "messageId": "string",
+        "content": "string"
+      }
+    },
+    "error": {
+      "data": {
+        "message": "string"
+      }
+    }
+  }
+}

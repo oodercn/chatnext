@@ -1,0 +1,244 @@
+package net.ooder.chatnext.service;
+
+import jakarta.annotation.PreDestroy;
+import net.ooder.chatnext.config.ChatNextProperties;
+import net.ooder.chatnext.llm.LlmClient;
+import net.ooder.chatnext.model.AgentInfo;
+import net.ooder.chatnext.model.Conversation;
+import net.ooder.chatnext.model.LlmResult;
+import net.ooder.chatnext.model.LlmSettings;
+import net.ooder.chatnext.model.Message;
+import net.ooder.chatnext.model.ToolCall;
+import net.ooder.chatnext.store.LlmSettingsStore;
+import net.ooder.chatnext.store.SqliteStore;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.stereotype.Service;
+import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
+
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+
+@Service
+public class ChatService {
+
+    private static final Logger log = LoggerFactory.getLogger(ChatService.class);
+
+    private static final Map<String, AgentInfo> AGENTS = Map.of(
+            "general", new AgentInfo("general", "通用助手", "通用问答与任务执行，可按需调用工具"),
+            "example", new AgentInfo("example", "示例助手", "演示工具调用的示例智能体")
+    );
+
+    private static final Map<String, String> SYSTEM_PROMPTS = Map.of(
+            "general", "You are chatnext, a helpful assistant. Use the available tools when they help. "
+                    + "Answer in the user's language. Never claim a tool result you did not receive.",
+            "example", "You are chatnext's example assistant. Demonstrate tool usage clearly. "
+                    + "Answer in the user's language. Never claim a tool result you did not receive."
+    );
+
+    private final SqliteStore store;
+    private final LlmSettingsStore settingsStore;
+    private final ToolRegistry tools;
+    private final LlmClient llm;
+    private final ChatNextProperties properties;
+    private final ExecutorService executor = Executors.newVirtualThreadPerTaskExecutor();
+
+    public ChatService(SqliteStore store,
+                       LlmSettingsStore settingsStore,
+                       ToolRegistry tools,
+                       LlmClient llm,
+                       ChatNextProperties properties) {
+        this.store = store;
+        this.settingsStore = settingsStore;
+        this.tools = tools;
+        this.llm = llm;
+        this.properties = properties;
+    }
+
+    public List<AgentInfo> agents() {
+        return new ArrayList<>(AGENTS.values());
+    }
+
+    public SseEmitter stream(String conversationId, String text, String agentId) {
+        SseEmitter emitter = new SseEmitter(properties.getSseTimeoutMs());
+        SseEventSink sink = new SseEventSink(emitter);
+        executor.submit(() -> {
+            try {
+                run(conversationId, text, agentId, sink);
+            } catch (SseEventSink.ClientGoneException e) {
+                log.debug("client disconnected");
+            } catch (Exception e) {
+                log.warn("chat stream failed", e);
+                try {
+                    sink.event("error", Map.of("message", safeMessage(e)));
+                } catch (Exception ignored) {
+                    // client already gone
+                } finally {
+                    sink.complete();
+                }
+            }
+        });
+        return emitter;
+    }
+
+    /**
+     * Runs one user turn. Public for tests; the SSE wrapper delegates here.
+     */
+    public void run(String conversationId, String text, String agentId, ChatEventSink sink) throws Exception {
+        String userText = text == null ? "" : text.trim();
+        if (userText.isEmpty()) {
+            sink.event("error", Map.of("message", "message is required"));
+            sink.complete();
+            return;
+        }
+
+        Conversation conversation = resolveConversation(conversationId, userText);
+        Message userMessage = store.addMessage(conversation.id(), "user", userText);
+        sink.event("connected", Map.of("conversationId", conversation.id(), "userMessageId", userMessage.id()));
+
+        LlmSettings settings = settingsStore.get();
+        List<Map<String, Object>> messages = new ArrayList<>();
+        messages.add(Map.of("role", "system", "content", systemPrompt(agentId)));
+        for (Message message : store.listMessages(conversation.id(), properties.getMaxHistory())) {
+            if ("user".equals(message.role()) || "assistant".equals(message.role())) {
+                messages.add(Map.of("role", message.role(), "content", message.content()));
+            }
+        }
+
+        List<Map<String, Object>> toolDefinitions = tools.openAiTools();
+        String finalContent = "";
+        boolean completed = false;
+
+        for (int round = 0; round < properties.getMaxToolRounds() && !completed; round++) {
+            LlmResult result = llm.chatStream(settings, messages, toolDefinitions, new LlmClient.LlmListener() {
+                @Override
+                public void onToken(String chunk) {
+                    if (chunk != null && !chunk.isEmpty()) {
+                        sink.event("token", Map.of("text", chunk));
+                    }
+                }
+
+                @Override
+                public void onThinking(String chunk) {
+                    if (chunk != null && !chunk.isEmpty()) {
+                        sink.event("thinking", Map.of("text", chunk));
+                    }
+                }
+            });
+
+            if (result.toolCalls().isEmpty()) {
+                finalContent = result.content();
+                completed = true;
+                break;
+            }
+
+            messages.add(assistantToolCallMessage(result));
+            for (ToolCall call : result.toolCalls()) {
+                executeTool(conversation.id(), call, messages, sink);
+            }
+            finalContent = result.content();
+        }
+
+        if (!completed) {
+            finalContent = (finalContent == null ? "" : finalContent + "\n") + "[已达到工具调用轮次上限]";
+        }
+
+        Message assistant = store.addMessage(conversation.id(), "assistant", finalContent);
+        Map<String, Object> complete = new LinkedHashMap<>();
+        complete.put("conversationId", conversation.id());
+        complete.put("messageId", assistant.id());
+        complete.put("content", finalContent);
+        sink.event("complete", complete);
+        store.addEvent(conversation.id(), "complete", complete);
+        sink.complete();
+    }
+
+    private Conversation resolveConversation(String conversationId, String userText) {
+        Conversation conversation = conversationId == null || conversationId.isBlank()
+                ? null : store.getConversation(conversationId);
+        if (conversation == null) {
+            return store.createConversation(titleOf(userText));
+        }
+        if ("New conversation".equals(conversation.title())) {
+            store.touchConversation(conversation.id(), titleOf(userText));
+            return new Conversation(conversation.id(), titleOf(userText), conversation.createdAt(), System.currentTimeMillis());
+        }
+        store.touchConversation(conversation.id(), conversation.title());
+        return conversation;
+    }
+
+    private void executeTool(String conversationId, ToolCall call, List<Map<String, Object>> messages, ChatEventSink sink) {
+        String stepId = "tool-" + call.id();
+        String resultText;
+        String status;
+        sink.event("step", Map.of("id", stepId, "title", "调用工具 " + call.name(), "status", "running"));
+        Map<String, Object> running = new LinkedHashMap<>();
+        running.put("id", call.id());
+        running.put("name", call.name());
+        running.put("arguments", call.arguments());
+        running.put("status", "running");
+        sink.event("tool_call", running);
+        try {
+            resultText = tools.execute(call.name(), call.arguments());
+            status = "done";
+        } catch (Exception e) {
+            resultText = "ERROR: " + safeMessage(e);
+            status = "error";
+        }
+        Map<String, Object> finished = new LinkedHashMap<>();
+        finished.put("id", call.id());
+        finished.put("name", call.name());
+        finished.put("arguments", call.arguments());
+        finished.put("status", status);
+        finished.put("result", resultText);
+        sink.event("tool_call", finished);
+        sink.event("step", Map.of("id", stepId, "title", "调用工具 " + call.name(), "status", "done"));
+        store.addEvent(conversationId, "tool_call", finished);
+        messages.add(Map.of("role", "tool", "tool_call_id", call.id(), "content", resultText));
+    }
+
+    private Map<String, Object> assistantToolCallMessage(LlmResult result) {
+        List<Map<String, Object>> calls = new ArrayList<>();
+        for (ToolCall call : result.toolCalls()) {
+            Map<String, Object> function = new LinkedHashMap<>();
+            function.put("name", call.name());
+            function.put("arguments", call.arguments() == null || call.arguments().isBlank() ? "{}" : call.arguments());
+            Map<String, Object> value = new LinkedHashMap<>();
+            value.put("id", call.id());
+            value.put("type", "function");
+            value.put("function", function);
+            calls.add(value);
+        }
+        Map<String, Object> message = new LinkedHashMap<>();
+        message.put("role", "assistant");
+        message.put("content", result.content());
+        message.put("tool_calls", calls);
+        return message;
+    }
+
+    private String systemPrompt(String agentId) {
+        return SYSTEM_PROMPTS.getOrDefault(agentId, SYSTEM_PROMPTS.get("general"));
+    }
+
+    private String titleOf(String text) {
+        String normalized = text == null ? "" : text.strip().replaceAll("\\s+", " ");
+        if (normalized.isEmpty()) {
+            return "New conversation";
+        }
+        return normalized.length() <= 40 ? normalized : normalized.substring(0, 40);
+    }
+
+    private String safeMessage(Exception e) {
+        String message = e.getMessage();
+        return message == null || message.isBlank() ? e.getClass().getSimpleName() : message;
+    }
+
+    @PreDestroy
+    public void shutdown() {
+        executor.shutdownNow();
+    }
+}

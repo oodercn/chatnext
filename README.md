@@ -1,0 +1,102 @@
+# chatnext
+
+对话即工作台。chatnext 是 Ooder 5.0 开源计划中的旗舰 MVP：一个单机可跑的对话工作台，支持流式回答、工具调用、任务时间线与 LLM 配置。
+
+## MVP 范围
+
+- 流式对话（SSE）
+- 单用户固定令牌
+- 本地 SQLite 会话与消息
+- 内置 Ollama + 外接 OpenAI 兼容接口
+- 独立 LLM 配置界面
+- 三个工具：`time.now`、`http.fetch`、`file.read`
+- 任务面板：步骤、工具调用、结果
+
+不在 MVP：RBAC、审计、多租户、业务域工具、设计器、集群。RBAC 与审计在 M4 以 MIT 开源。
+
+## 快速开始
+
+要求：JDK 25、Maven 3.9+。
+
+```bash
+export CHATNEXT_TOKEN=dev-token
+mvn spring-boot:run
+```
+
+打开 `http://localhost:8080`，输入令牌 `dev-token`，在「LLM 设置」中配置模型。
+
+### 使用 Ollama
+
+```bash
+ollama serve
+ollama pull qwen2.5:7b
+```
+
+LLM 设置：
+
+- 供应商：内置 Ollama
+- Base URL：`http://localhost:11434/v1`
+- 模型：`qwen2.5:7b`
+
+### 使用外接 OpenAI 兼容接口
+
+- 供应商：外接 OpenAI 兼容
+- Base URL：服务商地址，例如 `https://api.deepseek.com/v1`
+- API Key：你的密钥
+- 模型：服务商模型名
+
+## Docker
+
+```bash
+cp .env.example .env
+docker compose up --build
+```
+
+默认把数据写入 `chatnext-data` 卷，把 `./workspace` 挂载为 `file.read` 的工作目录。
+
+## 配置
+
+| 环境变量 | 默认值 | 说明 |
+|---|---|---|
+| `CHATNEXT_TOKEN` | `dev-token` | 所有 `/api/**` 请求的固定令牌 |
+| `CHATNEXT_DB_PATH` | `./data/chatnext.db` | SQLite 文件 |
+| `CHATNEXT_SETTINGS_PATH` | `./data/llm-settings.json` | LLM 配置（明文） |
+| `CHATNEXT_WORK_DIR` | `./workspace` | `file.read` 的沙箱根目录 |
+| `CHATNEXT_LLM_BASE_URL` | `http://localhost:11434/v1` | 首次启动的默认 LLM 地址 |
+| `CHATNEXT_LLM_MODEL` | `qwen2.5:7b` | 首次启动的默认模型 |
+| `CHATNEXT_LLM_API_KEY` | 空 | 首次启动的默认密钥 |
+
+`CHATNEXT_LLM_*` 只在配置文件不存在时生效；之后以界面保存的配置为准。
+
+## API
+
+| 方法 | 路径 | 说明 |
+|---|---|---|
+| GET | `/api/chat/stream` | SSE 对话流 |
+| POST | `/api/chat/conversations` | 新建会话 |
+| GET | `/api/chat/conversations` | 会话列表 |
+| GET | `/api/chat/conversations/{id}/messages` | 历史消息 |
+| GET | `/api/chat/agents` | 智能体列表 |
+| GET | `/api/chat/tools` | 工具列表 |
+| GET | `/api/chat/models` | 当前模型 |
+| GET/PUT | `/api/chat/settings/llm` | 读取/保存 LLM 配置 |
+| POST | `/api/chat/settings/llm/test` | 连通性测试 |
+| POST | `/api/chat/confirm` | 人工确认占位 |
+
+SSE 事件见 [contracts/events.contract.json](contracts/events.contract.json) 与 [docs/SSE.md](docs/SSE.md)。
+
+## 工具安全
+
+- `http.fetch` 只允许 http/https，拒绝回环、私网、链路本地地址，不跟随重定向。
+- `file.read` 只能读取 `CHATNEXT_WORK_DIR` 下的文件，拒绝路径穿越与符号链接逃逸。
+- `time.now` 无参数。
+
+## 安全说明
+
+- 固定令牌只适用于本地单用户 MVP，不是多用户鉴权方案。
+- LLM apiKey 按产品决策以明文保存在本地配置文件，请限制文件权限。
+- 不要把服务直接暴露到公网。
+
+## 许可
+
+MIT，详见 [LICENSE](LICENSE)。
