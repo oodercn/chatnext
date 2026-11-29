@@ -100,6 +100,26 @@ SSE 事件见 [contracts/events.contract.json](contracts/events.contract.json) �
 
 `/api/studio/chat/**` 是完整前端的兼容层：`stream`、`conversations`、`models`、`a2a/agents` 使用真实数据；BPM、知识库、附件、协作等返回 mock 空数据。
 
+## Maven 坐标
+
+```xml
+<dependency>
+    <groupId>net.ooder</groupId>
+    <artifactId>chatnext</artifactId>
+    <version>5.0.0</version>
+</dependency>
+```
+
+发布状态与操作见 [docs/PUBLISHING.md](docs/PUBLISHING.md)。
+
+## 文档
+
+- [Quickstart](docs/QUICKSTART.md)
+- [架构](docs/ARCHITECTURE.md)
+- [SSE 事件契约](docs/SSE.md)
+- [发布说明 5.0.0](docs/RELEASE-5.0.0.md)
+- [Maven Central 发布指南](docs/PUBLISHING.md)
+
 ## 工具安全
 
 - `http.fetch` 只允许 http/https，拒绝回环、私网、链路本地地址，不跟随重定向。
