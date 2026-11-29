@@ -1,12 +1,14 @@
 {
-  "version": "2.0",
+  "version": "2.1",
   "channel": "chat",
-  "description": "chatnext MVP SSE contract. Events are sent by name and carry JSON data.",
+  "description": "chatnext SSE contract. Events are sent by name and carry JSON data. Keys marked optional may be absent or null.",
   "events": {
     "connected": {
       "data": {
         "conversationId": "string",
-        "userMessageId": "string"
+        "userMessageId": "string",
+        "modelId": "string (optional, null 表示跟随默认)",
+        "model": "string"
       }
     },
     "thinking": {
@@ -44,7 +46,8 @@
       "data": {
         "conversationId": "string",
         "messageId": "string",
-        "content": "string"
+        "content": "string",
+        "stopped": "boolean (optional)"
       }
     },
     "error": {

@@ -80,7 +80,7 @@ public class HttpPostTool implements Tool {
 
         HttpRequest request = HttpRequest.newBuilder(uri)
                 .timeout(Duration.ofSeconds(20))
-                .header("User-Agent", "chatnext-mvp/5.1")
+                .header("User-Agent", "chatnext-mvp")
                 .header("Content-Type", contentType)
                 .POST(HttpRequest.BodyPublishers.ofByteArray(payload))
                 .build();

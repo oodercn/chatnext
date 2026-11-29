@@ -67,7 +67,7 @@ public class HttpFetchTool implements Tool {
 
         HttpRequest request = HttpRequest.newBuilder(uri)
                 .timeout(Duration.ofSeconds(15))
-                .header("User-Agent", "chatnext-mvp/5.0.0")
+                .header("User-Agent", "chatnext-mvp")
                 .GET()
                 .build();
         HttpResponse<byte[]> response = http.send(request, HttpResponse.BodyHandlers.ofByteArray());

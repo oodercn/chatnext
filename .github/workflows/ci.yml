@@ -14,8 +14,20 @@ jobs:
           distribution: temurin
           java-version: '25'
           cache: maven
-      - name: Test
-        run: mvn -B test
+      - name: Verify (tests + version guard)
+        run: mvn -B -Dgpg.skip=true verify
+      - name: SBOM (CycloneDX)
+        run: mvn -B -DskipTests -Dcyclonedx.skipNotDeployed=false org.cyclonedx:cyclonedx-maven-plugin:2.9.1:makeBom
+      - name: Upload artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: chatnext-build
+          path: |
+            target/chatnext-*.jar
+            target/*-sources.jar
+            target/*-javadoc.jar
+            target/bom.json
+            target/bom.xml
       - name: Guard internal information
         run: |
           set -e
@@ -23,3 +35,41 @@ jobs:
             -E 'jzss\.bjwzjy\.com|110\.249\.131\.123|172\.16\.1\.13|113\.0\.53\.128|192\.168\.3\.95|18618267247' .
           ! grep -RIn --exclude-dir=target --exclude-dir=.git --exclude-dir=.github \
             -E '资金日报|报销直付|业财对账|往来管家|税务雷达|凭证引擎|银行流水|承德|丰通|翔睿|华兰' .
+
+  contract:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '25'
+          cache: maven
+      - name: SSE contract tests
+        run: mvn -B -Dtest=SseContractTest test
+
+  publish:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: [build, contract]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '25'
+          cache: maven
+          server-id: central
+          server-username: MAVEN_CENTRAL_USERNAME
+          server-password: MAVEN_CENTRAL_PASSWORD
+      - name: Import GPG key
+        if: env.GPG_PRIVATE_KEY != ''
+        env:
+          GPG_PRIVATE_KEY: ${{ secrets.GPG_PRIVATE_KEY }}
+        run: echo "$GPG_PRIVATE_KEY" | gpg --batch --import
+      - name: Deploy to Maven Central
+        env:
+          MAVEN_CENTRAL_USERNAME: ${{ secrets.MAVEN_CENTRAL_USERNAME }}
+          MAVEN_CENTRAL_PASSWORD: ${{ secrets.MAVEN_CENTRAL_PASSWORD }}
+          MAVEN_GPG_PASSPHRASE: ${{ secrets.MAVEN_GPG_PASSPHRASE }}
+        run: mvn -B deploy -DskipTests

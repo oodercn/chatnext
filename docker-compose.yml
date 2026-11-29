@@ -1,6 +1,7 @@
 services:
   chatnext:
     build: .
+    image: chatnext:${CHATNEXT_VERSION:-5.0.2}
     ports:
       - "8080:8080"
     environment:

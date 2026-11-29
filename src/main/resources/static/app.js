@@ -920,6 +920,21 @@
         setStatus(error.message || '操作失败', 'error');
     }
 
+    async function loadVersion() {
+        var el = $('appVersion');
+        if (!el) {
+            return;
+        }
+        try {
+            var health = await api('/api/chat/health');
+            if (health && health.version && health.version !== 'dev') {
+                el.textContent = health.version;
+            }
+        } catch (error) {
+            // 保留静态回退版本号
+        }
+    }
+
     async function boot() {
         if (!token()) {
             showTokenModal();
@@ -940,6 +955,7 @@
             renderTools();
             updateModelBadge();
             resetTasks();
+            loadVersion();
             if (state.conversations.length) {
                 state.activeConversationId = state.conversations[0].id;
                 renderConversations();

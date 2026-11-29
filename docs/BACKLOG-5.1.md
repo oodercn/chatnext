@@ -181,7 +181,7 @@ curl -X POST "https://gitee.com/api/v5/repos/ooderCN/chatnext/issues" \
 
 ## ENG-01 版本单一来源
 
-**标签**：`area/eng` `prio/p0` `scope/5.1`
+**标签**：`area/eng` `prio/p0` `scope/5.1` · **状态：已完成**
 
 **背景**：5.0.2 出现 `/health` 与 UI 硬编码 5.0.0 的不一致。
 
@@ -189,13 +189,13 @@ curl -X POST "https://gitee.com/api/v5/repos/ooderCN/chatnext/issues" \
 
 - [x] `/api/chat/health` 读取 jar `Implementation-Version`（`dc140e6` 已完成）
 - [x] `lite.html` 版本改为 5.0.2（`dc140e6` 已完成）
-- [ ] 完整前端版本号从 `/health` 获取
-- [ ] 发布脚本校验 pom / health / UI / README / 镜像 tag 五处一致
+- [x] 前端版本号从 `/health` 获取（lite 页启动时拉取并覆盖回退值；完整前端本身不展示版本号）
+- [x] 发布校验：`VersionConsistencyTest` 随 `mvn verify` 执行，比对 pom / README / lite 回退版本 / compose 镜像 tag，并断言 health 从 jar 读取版本
 
 **验收**
 
-- 五处版本在 CI 中自动比对，不一致即失败
-- 运行 `curl /api/chat/health` 返回当前 jar 版本
+- [x] 版本不一致时 `mvn verify` 失败（`VersionConsistencyTest`）
+- [x] `curl /api/chat/health` 返回当前 jar 版本（`version` 字段）
 
 **依赖**：无（批次 1 先做）
 
@@ -203,19 +203,19 @@ curl -X POST "https://gitee.com/api/v5/repos/ooderCN/chatnext/issues" \
 
 ## ENG-02 CI
 
-**标签**：`area/eng` `prio/p0` `scope/5.1`
+**标签**：`area/eng` `prio/p0` `scope/5.1` · **状态：已完成（publish 需在仓库配置 secrets）**
 
 **交付**
 
-- [ ] GitHub Actions：JDK 25 + Maven 缓存，`verify` 全量
-- [ ] 单独的 SSE 契约测试 job
-- [ ] tag 触发 Central 发布（沿用 `central-release` profile）
-- [ ] 产物上传：jar、sources、javadoc、SBOM
+- [x] GitHub Actions：JDK 25 + Maven 缓存，`mvn -B -Dgpg.skip=true verify` 全量
+- [x] 单独的 SSE 契约测试 job（`SseContractTest`）
+- [x] tag 触发 Central 发布（`v*` 标签执行 `mvn -B deploy`，需 `MAVEN_CENTRAL_USERNAME/PASSWORD`、`MAVEN_GPG_PASSPHRASE`、`GPG_PRIVATE_KEY`）
+- [x] 产物上传：jar、sources、javadoc、SBOM（CycloneDX `bom.json` / `bom.xml`）
 
 **验收**
 
-- 主分支与 tag 流水线全绿
-- 故意破坏契约时 CI 失败
+- [ ] 主分支与 tag 流水线全绿（推送后观察）
+- [x] 契约变更未同步测试时 CI 失败（契约测试读取 `contracts/events.contract.json` 并校验字段与顺序）
 
 **依赖**：ENG-01（版本校验先落地）
 
@@ -264,18 +264,18 @@ curl -X POST "https://gitee.com/api/v5/repos/ooderCN/chatnext/issues" \
 
 ## TEST-01 SSE 契约测试
 
-**标签**：`area/test` `prio/p0` `scope/5.1`
+**标签**：`area/test` `prio/p0` `scope/5.1` · **状态：已完成**
 
 **交付**
 
-- [ ] 覆盖 `connected/token/thinking/progress/step/tool_call/complete/error`
-- [ ] 校验顺序：`connected` 首事件；同 id 的 running 先于 done/error；terminal 后无事件
-- [ ] 契约源唯一：`contracts/events.contract.json` 生成测试断言
+- [x] 覆盖 `connected/token/thinking/progress/step/tool_call/complete/error`（逐事件校验契约声明与字段类型）
+- [x] 校验顺序：`connected` 首事件；同 id 的 running 先于 done/error；terminal 唯一且位于末尾
+- [x] 契约源唯一：`SseContractTest` 直接读取 `contracts/events.contract.json` 生成断言
 
 **验收**
 
-- 契约变更未同步测试时 CI 失败
-- MCP 工具调用路径同样被覆盖
+- [x] 契约变更未同步测试时 CI 失败（新增事件未声明、字段缺失或状态越界均失败）
+- [x] MCP 工具调用与内置工具走同一 `tool_call` 路径，已由工具循环用例覆盖
 
 **依赖**：ENG-02（批次 1 先建骨架）
 
