@@ -13,7 +13,7 @@
 
     <groupId>net.ooder</groupId>
     <artifactId>chatnext</artifactId>
-    <version>5.0.1</version>
+    <version>5.0.2</version>
     <name>chatnext</name>
     <description>chatnext - conversation-first agent workbench (MVP)</description>
     <url>https://github.com/oodercn/chatnext</url>
@@ -42,7 +42,7 @@
         <url>https://github.com/oodercn/chatnext</url>
         <connection>scm:git:https://github.com/oodercn/chatnext.git</connection>
         <developerConnection>scm:git:https://github.com/oodercn/chatnext.git</developerConnection>
-        <tag>v5.0.1</tag>
+        <tag>v5.0.2</tag>
     </scm>
 
     <distributionManagement>
@@ -70,7 +70,7 @@
         <dependency>
             <groupId>net.ooder</groupId>
             <artifactId>llm-sdk</artifactId>
-            <version>5.0.0</version>
+            <version>5.0.1</version>
             <!-- llm-sdk 的父 POM 声明了 ooder-workflow（平台内部 Web 链路），
                  对话场景不需要，排除以免引入 iot-webclient 上下文与整条 Web 依赖。 -->
             <exclusions>
@@ -84,7 +84,7 @@
         <dependency>
             <groupId>net.ooder</groupId>
             <artifactId>context-spi</artifactId>
-            <version>5.0.0</version>
+            <version>5.0.1</version>
         </dependency>
         <dependency>
             <groupId>org.xerial</groupId>
