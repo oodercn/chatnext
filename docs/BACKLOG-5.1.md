@@ -1,0 +1,304 @@
+# chatnext 5.1 Issue 清单
+
+- 里程碑：`5.1.0`
+- 来源：[ROADMAP-5.1.md](ROADMAP-5.1.md)
+- 标签约定：`area/core`、`area/eng`、`area/test`、`prio/p0`、`scope/5.1`
+- 状态：待录入（本地清单，尚未在 Gitee/GitHub 创建）
+
+## 录入说明
+
+本机未配置 Gitee/GitHub 令牌，因此先落成本地清单。配置令牌后可按下面命令批量创建：
+
+```bash
+# GitHub（需 gh auth login，body 取自本文对应小节）
+gh issue create --title "CORE-01 MCP 客户端" --body "见 docs/BACKLOG-5.1.md#core-01-mcp-客户端" \
+  --label "area/core,prio/p0,scope/5.1" --milestone 5.1.0
+
+# Gitee（需 access_token）
+curl -X POST "https://gitee.com/api/v5/repos/ooderCN/chatnext/issues" \
+  -d "access_token=$GITEE_TOKEN" -d "repo=chatnext" \
+  -d "title=CORE-01 MCP 客户端" -d "body=见 docs/BACKLOG-5.1.md"
+```
+
+## 依赖与顺序
+
+| 批次 | Issue | 说明 |
+|---|---|---|
+| 1 | ENG-01、ENG-02、TEST-01 | 先建立版本基线、CI 与契约测试，后续改动才可验证 |
+| 2 | CORE-01、CORE-03 | MCP 接入与多模型，互不依赖，可并行 |
+| 3 | CORE-02、CORE-04 | 工具扩展依赖 CORE-01 的统一注册表；附件独立 |
+| 4 | CORE-05、TEST-02、TEST-03 | 会话生命周期与测试补齐 |
+| 5 | ENG-03、ENG-04 | Docker 实机、文档六件套，收口发版 |
+
+---
+
+## CORE-01 MCP 客户端
+
+**标签**：`area/core` `prio/p0` `scope/5.1`
+
+**背景**：当前只有 3 个内置工具，外部能力必须改代码。MCP 是事实标准，接入一次即可复用整个生态。
+
+**交付**
+
+- [ ] 新增模块 `chatnext-mcp`，实现 stdio 与 HTTP/SSE 两种传输
+- [ ] 工具发现：读取 `tools/list`，把 JSON Schema 映射为现有 `Tool` 契约
+- [ ] 调用：`tools/call` 结果转为 `tool_call` 事件，支持超时与取消
+- [ ] 配置：`chatnext.mcp.servers[]`（name、transport、command/url、env、enabled）
+- [ ] 白名单：仅允许配置中声明的 Server；stdio 命令必须命中白名单
+- [ ] 与内置工具统一进 `ToolRegistry`，命名冲突时 MCP 工具加前缀
+
+**验收**
+
+- 接入 ≥2 个公开 MCP Server，各完成一次真实调用，事件流可回放
+- 未在白名单的 Server 启动时被拒绝，并输出明确日志
+- 单次调用超时后返回 `tool_call(error)`，不阻塞后续对话
+
+**依赖**：无（建议在 CORE-02 之前）
+
+---
+
+## CORE-02 工具扩展 3→8
+
+**标签**：`area/core` `prio/p0` `scope/5.1`
+
+**背景**：只有只读工具，任务无法真正落地。
+
+**交付**
+
+- [ ] `file.list`：列目录，限制 `CHATNEXT_WORK_DIR`
+- [ ] `file.write`：覆盖写，限制工作目录，单文件大小上限
+- [ ] `file.patch`：按行区间替换，失败不落盘
+- [ ] `http.post`：域名白名单、请求体大小上限、超时
+- [ ] `json.query`：JSONPath 子集，纯本地计算
+- [ ] `shell`：实现但默认 `chatnext.tools.shell.enabled=false`
+- [ ] 所有工具补充参数 schema 与错误码
+
+**验收**
+
+- 8 个工具均有单测；写操作越权（`../`、绝对路径、符号链接）全部拒绝
+- `http.post` 对非白名单域名返回拒绝，且不带出请求体
+- `shell` 默认不可用，开启后仍需工作目录隔离
+
+**依赖**：CORE-01（统一注册表）
+
+---
+
+## CORE-03 多模型配置与路由
+
+**标签**：`area/core` `prio/p0` `scope/5.1`
+
+**背景**：单配置是日常使用的第一道墙，也无法做降级。
+
+**交付**
+
+- [ ] 模型配置 CRUD：`GET/POST/PUT/DELETE /api/chat/settings/models`
+- [ ] 迁移：旧 `llm-settings.json` 自动转为首个模型，保持向后兼容
+- [ ] 按 agent 绑定模型；未绑定时用默认模型
+- [ ] 失败降级：主模型连接失败/超时切换到备用模型，并写 `progress` 事件
+- [ ] 单轮 token 预算：超预算截断历史并提示
+- [ ] 保留 `/api/chat/settings/llm` 兼容接口
+
+**验收**
+
+- 同一会话可在两个模型间切换，历史不丢
+- 主模型不可用时自动降级，前端可见降级提示
+- 旧配置文件升级后可直接启动
+
+**依赖**：无
+
+---
+
+## CORE-04 附件与文档解析
+
+**标签**：`area/core` `prio/p0` `scope/5.1`
+
+**背景**：当前附件面板返回空数组（`StudioCompatController` 第 268 行），是 mock 遗留。
+
+**交付**
+
+- [ ] `POST /api/chat/attachments`：上传、大小/类型校验、落本地 `data/attachments`
+- [ ] 解析：PDF、Markdown、TXT；解析失败返回可读错误
+- [ ] 会话内引用：消息携带 `attachmentIds`，构建上下文时拼入
+- [ ] 前端附件面板接真实接口，替换空数组 mock
+- [ ] 清理策略：会话删除时级联删除附件
+
+**验收**
+
+- 上传 PDF 后提问，回答能引用附件内容
+- 超大文件被截断并提示；不支持的类型被拒绝
+- 附件面板可见真实文件列表与解析状态
+
+**依赖**：无（前端部分与 CORE-05 协同）
+
+---
+
+## CORE-05 会话生命周期
+
+**标签**：`area/core` `prio/p0` `scope/5.1`
+
+**背景**：目前只能新建会话，长期使用会堆积且无法导出。
+
+**交付**
+
+- [ ] 重命名、软删除、恢复
+- [ ] 导出 Markdown（含任务事件摘要）
+- [ ] 标题与消息全文搜索
+- [ ] 任务事件分页 `GET /conversations/{id}/events?page=&size=`
+- [ ] 前端会话列表操作入口
+
+**验收**
+
+- 5 个操作在前端可用；软删后可在回收站恢复
+- 导出文件包含用户消息、助手消息、工具调用结果
+- 分页正确，1000 条事件不一次性返回
+
+**依赖**：无
+
+---
+
+## ENG-01 版本单一来源
+
+**标签**：`area/eng` `prio/p0` `scope/5.1`
+
+**背景**：5.0.2 出现 `/health` 与 UI 硬编码 5.0.0 的不一致。
+
+**交付**
+
+- [x] `/api/chat/health` 读取 jar `Implementation-Version`（`dc140e6` 已完成）
+- [x] `lite.html` 版本改为 5.0.2（`dc140e6` 已完成）
+- [ ] 完整前端版本号从 `/health` 获取
+- [ ] 发布脚本校验 pom / health / UI / README / 镜像 tag 五处一致
+
+**验收**
+
+- 五处版本在 CI 中自动比对，不一致即失败
+- 运行 `curl /api/chat/health` 返回当前 jar 版本
+
+**依赖**：无（批次 1 先做）
+
+---
+
+## ENG-02 CI
+
+**标签**：`area/eng` `prio/p0` `scope/5.1`
+
+**交付**
+
+- [ ] GitHub Actions：JDK 25 + Maven 缓存，`verify` 全量
+- [ ] 单独的 SSE 契约测试 job
+- [ ] tag 触发 Central 发布（沿用 `central-release` profile）
+- [ ] 产物上传：jar、sources、javadoc、SBOM
+
+**验收**
+
+- 主分支与 tag 流水线全绿
+- 故意破坏契约时 CI 失败
+
+**依赖**：ENG-01（版本校验先落地）
+
+---
+
+## ENG-03 Docker 实机验证
+
+**标签**：`area/eng` `prio/p0` `scope/5.1`
+
+**交付**
+
+- [ ] 多阶段 Dockerfile（构建 + 运行镜像）
+- [ ] `docker compose up --build` 一键启动，含 Ollama 可选 profile
+- [ ] 镜像内置健康检查 `/api/chat/health`
+- [ ] 数据卷挂载 `data/` 与 `workspace/`
+
+**验收**
+
+- 干净环境启动后完成一次工具调用对话
+- 重启容器后会话仍在
+
+**依赖**：ENG-02
+
+---
+
+## ENG-04 文档六件套
+
+**标签**：`area/eng` `prio/p0` `scope/5.1`
+
+**交付**
+
+- [ ] QUICKSTART / ARCHITECTURE / SSE / TOOLS / MCP / SECURITY
+- [ ] CONTRIBUTING、CODE_OF_CONDUCT、SECURITY 报告流程
+- [ ] Issue / PR 模板
+- [ ] README 索引与版本矩阵
+
+**验收**
+
+- 文档中命令逐条可复现
+- 新增工具/MCP 有对应文档章节
+
+**依赖**：CORE-01、CORE-02
+
+---
+
+## TEST-01 SSE 契约测试
+
+**标签**：`area/test` `prio/p0` `scope/5.1`
+
+**交付**
+
+- [ ] 覆盖 `connected/token/thinking/progress/step/tool_call/complete/error`
+- [ ] 校验顺序：`connected` 首事件；同 id 的 running 先于 done/error；terminal 后无事件
+- [ ] 契约源唯一：`contracts/events.contract.json` 生成测试断言
+
+**验收**
+
+- 契约变更未同步测试时 CI 失败
+- MCP 工具调用路径同样被覆盖
+
+**依赖**：ENG-02（批次 1 先建骨架）
+
+---
+
+## TEST-02 沙箱与越权
+
+**标签**：`area/test` `prio/p0` `scope/5.1`
+
+**交付**
+
+- [ ] 路径穿越、绝对路径、符号链接逃逸
+- [ ] 私网/回环/链路本地地址、重定向
+- [ ] 写操作越权与大小上限
+- [ ] MCP stdio 命令白名单
+
+**验收**
+
+- 全部用例通过且无副作用（临时目录校验）
+- 拒绝路径均返回统一错误码
+
+**依赖**：CORE-01、CORE-02
+
+---
+
+## TEST-03 前端 e2e
+
+**标签**：`area/test` `prio/p0` `scope/5.1`
+
+**交付**
+
+- [ ] Playwright：新建会话、发消息、工具调用展示
+- [ ] 停止生成、切换模型、附件上传
+- [ ] 断线重连与历史恢复
+
+**验收**
+
+- 5 条主路径稳定通过，失败截图入 CI 产物
+
+**依赖**：CORE-03、CORE-04、CORE-05
+
+---
+
+## 发布检查单（5.1.0）
+
+- [ ] 12 个 Issue 全部关闭
+- [ ] 版本五处一致，tag `v5.1.0`
+- [ ] Central 发布 `chatnext-core` 与 `ooder-agent-bom`
+- [ ] Release Notes 含升级说明与不兼容项（无）
+- [ ] Gitee / GitHub 同步，默认分支一致

@@ -3,7 +3,7 @@
 - 基线：5.0.2（2026-11-29 发布）
 - 许可：MIT
 - 状态：规划中，未开始实现
-- 关联：`docs/RELEASE-5.0.0.md`、`docs/ARCHITECTURE.md`、`docs/SSE.md`
+- 关联：`docs/RELEASE-5.0.0.md`、`docs/ARCHITECTURE.md`、`docs/SSE.md`、`docs/BACKLOG-5.1.md`
 
 ## 1. 定位
 
@@ -67,6 +67,7 @@
 
 ## 6. 发布物与版本策略
 
+- **发布节奏（已定）**：5.0.2 是 5.0 线最后一个版本，不单独发 5.0.3。health 版本来源等收尾修复随 5.1.0 一起发布。
 - 拆分为 `chatnext-core`（编排 / 工具 / 存储，供二次开发）与 `chatnext-app`（可执行应用）。
 - Central 只发布 `chatnext-core` 与 `ooder-agent-bom`；可执行应用走 GitHub/Gitee Release 与容器镜像。
 - 版本保持 5.x 语义化；SDK/引擎与 chatnext 同批发布，标签统一 `v5.1.0`。
