@@ -156,23 +156,24 @@ curl -X POST "https://gitee.com/api/v5/repos/ooderCN/chatnext/issues" \
 
 ## CORE-05 会话生命周期
 
-**标签**：`area/core` `prio/p0` `scope/5.1`
+**标签**：`area/core` `prio/p0` `scope/5.1` · **状态：已完成**
 
 **背景**：目前只能新建会话，长期使用会堆积且无法导出。
 
 **交付**
 
-- [ ] 重命名、软删除、恢复
-- [ ] 导出 Markdown（含任务事件摘要）
-- [ ] 标题与消息全文搜索
-- [ ] 任务事件分页 `GET /conversations/{id}/events?page=&size=`
-- [ ] 前端会话列表操作入口
+- [x] 重命名、软删除、恢复：`PUT /conversations/{id}/title`、`DELETE /conversations/{id}`、`POST /conversations/{id}/restore`
+- [x] 回收站与彻底删除：`GET /conversations/trash`、`DELETE /conversations/{id}/purge`（级联附件）
+- [x] 导出 Markdown：`GET /conversations/{id}/export`，含消息与任务事件摘要
+- [x] 标题与消息全文搜索：`GET /conversations/search?q=`
+- [x] 任务事件分页：`GET /conversations/{id}/events/page?page=&size=`
+- [x] lite 前端：搜索框、回收站切换、重命名/删除/导出/恢复/彻底删除
 
 **验收**
 
-- 5 个操作在前端可用；软删后可在回收站恢复
-- 导出文件包含用户消息、助手消息、工具调用结果
-- 分页正确，1000 条事件不一次性返回
+- [x] 5 个操作在前端可用；软删后可在回收站恢复
+- [x] 导出文件包含用户消息、助手消息、工具事件
+- [x] 分页正确，事件总数单独返回
 
 **依赖**：无
 

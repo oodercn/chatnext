@@ -76,6 +76,10 @@ public class AttachmentService {
         store.delete(id);
     }
 
+    public void deleteByConversation(String conversationId) {
+        store.deleteByConversation(conversationId);
+    }
+
     public List<AttachmentContext> contexts(List<String> ids) {
         List<AttachmentContext> result = new ArrayList<>();
         if (ids == null) {

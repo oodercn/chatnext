@@ -127,6 +127,15 @@ SSE 事件见 [contracts/events.contract.json](contracts/events.contract.json) �
 - [5.1 路线图（下一期开源范围）](docs/ROADMAP-5.1.md)
 - [Maven Central 发布指南](docs/PUBLISHING.md)
 
+## 会话
+
+- `PUT /api/chat/conversations/{id}/title` 重命名
+- `DELETE /api/chat/conversations/{id}` 软删除；`GET /api/chat/conversations/trash` 回收站
+- `POST /api/chat/conversations/{id}/restore` 恢复；`DELETE /api/chat/conversations/{id}/purge` 彻底删除（级联附件）
+- `GET /api/chat/conversations/search?q=` 标题与消息全文搜索
+- `GET /api/chat/conversations/{id}/export` 导出 Markdown
+- `GET /api/chat/conversations/{id}/events/page?page=&size=` 任务事件分页
+
 ## 附件
 
 - `POST /api/chat/attachments`（multipart：`file` + 可选 `conversationId`）上传并解析

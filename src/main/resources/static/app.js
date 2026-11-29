@@ -9,6 +9,8 @@
         settings: null,
         models: [],
         currentModelId: '',
+        showTrash: false,
+        searchQuery: '',
         activeConversationId: '',
         eventSource: null,
         abortController: null,
@@ -144,22 +146,94 @@
         if (!state.conversations.length) {
             var empty = document.createElement('div');
             empty.className = 'empty';
-            empty.textContent = '还没有会话';
+            empty.textContent = state.showTrash ? '回收站为空' : (state.searchQuery ? '没有匹配的会话' : '还没有会话');
             list.appendChild(empty);
             return;
         }
         state.conversations.forEach(function (conversation) {
             var item = document.createElement('div');
             item.className = 'conversation-item' + (conversation.id === state.activeConversationId ? ' active' : '');
-            item.textContent = conversation.title || '未命名会话';
             item.title = conversation.title || '';
-            item.addEventListener('click', function () { selectConversation(conversation.id); });
+
+            var title = document.createElement('span');
+            title.className = 'title';
+            title.textContent = conversation.title || '未命名会话';
+            item.appendChild(title);
+
+            var actions = document.createElement('span');
+            actions.className = 'actions';
+            if (state.showTrash) {
+                actions.appendChild(actionButton('↩', '恢复', function () { restoreConversation(conversation); }));
+                actions.appendChild(actionButton('✕', '彻底删除', function () { purgeConversation(conversation); }));
+            } else {
+                actions.appendChild(actionButton('✎', '重命名', function () { renameConversation(conversation); }));
+                actions.appendChild(actionButton('⤓', '导出 Markdown', function () { exportConversation(conversation); }));
+                actions.appendChild(actionButton('🗑', '删除', function () { deleteConversation(conversation); }));
+            }
+            item.appendChild(actions);
+
+            if (!state.showTrash) {
+                item.addEventListener('click', function () { selectConversation(conversation.id); });
+            }
             list.appendChild(item);
         });
     }
 
+    function actionButton(label, title, handler) {
+        var button = document.createElement('button');
+        button.type = 'button';
+        button.textContent = label;
+        button.title = title;
+        button.addEventListener('click', function (event) {
+            event.stopPropagation();
+            handler();
+        });
+        return button;
+    }
+
+    async function renameConversation(conversation) {
+        var title = window.prompt('重命名会话', conversation.title || '');
+        if (title === null) { return; }
+        await api('/api/chat/conversations/' + encodeURIComponent(conversation.id) + '/title', {
+            method: 'PUT',
+            body: JSON.stringify({ title: title })
+        });
+        await loadConversations();
+    }
+
+    async function deleteConversation(conversation) {
+        if (!window.confirm('删除会话「' + (conversation.title || '') + '」？可在回收站恢复。')) { return; }
+        await api('/api/chat/conversations/' + encodeURIComponent(conversation.id), { method: 'DELETE' });
+        if (state.activeConversationId === conversation.id) {
+            state.activeConversationId = '';
+        }
+        await loadConversations();
+    }
+
+    async function restoreConversation(conversation) {
+        await api('/api/chat/conversations/' + encodeURIComponent(conversation.id) + '/restore', { method: 'POST' });
+        await loadConversations();
+    }
+
+    async function purgeConversation(conversation) {
+        if (!window.confirm('彻底删除会话「' + (conversation.title || '') + '」？该操作不可恢复。')) { return; }
+        await api('/api/chat/conversations/' + encodeURIComponent(conversation.id) + '/purge', { method: 'DELETE' });
+        await loadConversations();
+    }
+
+    function exportConversation(conversation) {
+        window.open('/api/chat/conversations/' + encodeURIComponent(conversation.id)
+            + '/export?token=' + encodeURIComponent(token()), '_blank');
+    }
+
     async function loadConversations() {
-        state.conversations = await api('/api/chat/conversations');
+        var url = '/api/chat/conversations';
+        if (state.showTrash) {
+            url = '/api/chat/conversations/trash';
+        } else if (state.searchQuery) {
+            url = '/api/chat/conversations/search?q=' + encodeURIComponent(state.searchQuery);
+        }
+        state.conversations = await api(url);
         renderConversations();
     }
 
@@ -192,6 +266,12 @@
         if (state.streaming) {
             return;
         }
+        state.showTrash = false;
+        state.searchQuery = '';
+        var trashBtn = $('trashBtn');
+        if (trashBtn) { trashBtn.textContent = '回收站'; }
+        var search = $('conversationSearch');
+        if (search) { search.value = ''; }
         var conversation = await api('/api/chat/conversations', {
             method: 'POST',
             body: JSON.stringify({ title: 'New conversation' })
@@ -790,6 +870,20 @@
         });
         $('settingsBtn').addEventListener('click', openSettings);
         $('settingsBtnTop').addEventListener('click', openSettings);
+        $('trashBtn').addEventListener('click', function () {
+            state.showTrash = !state.showTrash;
+            this.textContent = state.showTrash ? '返回会话' : '回收站';
+            loadConversations().catch(handleError);
+        });
+        var searchTimer = null;
+        $('conversationSearch').addEventListener('input', function () {
+            var value = this.value;
+            clearTimeout(searchTimer);
+            searchTimer = setTimeout(function () {
+                state.searchQuery = value.trim();
+                loadConversations().catch(handleError);
+            }, 300);
+        });
         $('modelSelect').addEventListener('change', function () {
             switchModel(this.value).catch(handleError);
         });

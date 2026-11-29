@@ -6,6 +6,17 @@
     <title>chatnext · 对话工作台</title>
     <link rel="icon" href="data:,">
     <link rel="stylesheet" href="/styles.css">
+    <style>
+        .conversation-search { width: calc(100% - 24px); margin: 0 12px 8px; padding: 6px 10px; border-radius: 8px;
+            border: 1px solid #2a3040; background: #0f1115; color: #e6e8ee; font-size: 12px; }
+        .conversation-item { display: flex; align-items: center; gap: 6px; }
+        .conversation-item .title { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+        .conversation-item .actions { display: none; gap: 2px; }
+        .conversation-item:hover .actions { display: flex; }
+        .conversation-item .actions button { background: transparent; border: 0; color: #8b95ad;
+            cursor: pointer; font-size: 13px; padding: 2px 4px; }
+        .conversation-item .actions button:hover { color: #e6e8ee; }
+    </style>
 </head>
 <body>
 <div class="app">
@@ -17,8 +28,10 @@
         </div>
         <button id="newChatBtn" class="btn primary block">新建对话</button>
         <div class="sidebar-label">会话</div>
+        <input id="conversationSearch" class="conversation-search" placeholder="搜索会话"/>
         <div id="conversationList" class="conversation-list"></div>
         <div class="sidebar-footer">
+            <button id="trashBtn" class="btn ghost block" style="margin-bottom:8px">回收站</button>
             <button id="settingsBtn" class="btn ghost block">LLM 设置</button>
         </div>
     </aside>
