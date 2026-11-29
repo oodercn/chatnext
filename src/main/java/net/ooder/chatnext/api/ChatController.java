@@ -109,7 +109,8 @@ public class ChatController {
 
     @GetMapping("/health")
     public Map<String, Object> health() {
-        return Map.of("ok", true, "service", "chatnext", "version", "5.0.0");
+        String version = ChatController.class.getPackage().getImplementationVersion();
+        return Map.of("ok", true, "service", "chatnext", "version", version == null ? "dev" : version);
     }
 
     public record CreateConversationRequest(String title) {
