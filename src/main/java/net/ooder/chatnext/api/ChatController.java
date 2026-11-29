@@ -32,14 +32,17 @@ public class ChatController {
     private final ToolRegistry tools;
     private final LlmSettingsStore settingsStore;
     private final StreamRegistry streams;
+    private final net.ooder.chatnext.service.LlmModelService modelService;
 
     public ChatController(ChatService chatService, SqliteStore store, ToolRegistry tools,
-                          LlmSettingsStore settingsStore, StreamRegistry streams) {
+                          LlmSettingsStore settingsStore, StreamRegistry streams,
+                          net.ooder.chatnext.service.LlmModelService modelService) {
         this.chatService = chatService;
         this.store = store;
         this.tools = tools;
         this.settingsStore = settingsStore;
         this.streams = streams;
+        this.modelService = modelService;
     }
 
     @PostMapping("/conversations")
@@ -61,6 +64,20 @@ public class ChatController {
     @GetMapping("/conversations/{id}/events")
     public List<StoredEvent> events(@PathVariable String id) {
         return store.listEvents(id, 500);
+    }
+
+    /** 会话级模型切换；modelId 为空表示恢复默认模型。 */
+    @org.springframework.web.bind.annotation.PutMapping("/conversations/{id}/model")
+    public Map<String, Object> switchModel(@PathVariable String id, @RequestBody Map<String, String> body) {
+        String modelId = body == null ? null : body.get("modelId");
+        modelService.bindConversation(id, modelId);
+        return Map.of("ok", true, "conversationId", id, "modelId", modelId == null ? "" : modelId);
+    }
+
+    @GetMapping("/conversations/{id}/model")
+    public Map<String, Object> conversationModel(@PathVariable String id) {
+        String modelId = modelService.conversationModel(id);
+        return Map.of("conversationId", id, "modelId", modelId == null ? "" : modelId);
     }
 
     @GetMapping("/agents")

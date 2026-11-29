@@ -21,10 +21,13 @@ public class SettingsController {
 
     private final LlmSettingsStore settingsStore;
     private final LlmClient llmClient;
+    private final net.ooder.chatnext.service.LlmModelService modelService;
 
-    public SettingsController(LlmSettingsStore settingsStore, LlmClient llmClient) {
+    public SettingsController(LlmSettingsStore settingsStore, LlmClient llmClient,
+                              net.ooder.chatnext.service.LlmModelService modelService) {
         this.settingsStore = settingsStore;
         this.llmClient = llmClient;
+        this.modelService = modelService;
     }
 
     @GetMapping("/llm")
@@ -41,6 +44,8 @@ public class SettingsController {
         }
         LlmSettings saved = settingsStore.save(new LlmSettings(
                 request.provider(), request.baseUrl(), apiKey, request.model(), request.temperature()));
+        // 旧单配置接口继续可用：同步为多模型表中的 default 记录
+        modelService.syncLegacy(saved);
         return view(saved);
     }
 

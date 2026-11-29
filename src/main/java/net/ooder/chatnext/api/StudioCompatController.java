@@ -41,13 +41,16 @@ public class StudioCompatController {
     private final SqliteStore store;
     private final LlmSettingsStore settingsStore;
     private final StreamRegistry streams;
+    private final net.ooder.chatnext.service.LlmModelService modelService;
 
     public StudioCompatController(ChatService chatService, SqliteStore store,
-                                  LlmSettingsStore settingsStore, StreamRegistry streams) {
+                                  LlmSettingsStore settingsStore, StreamRegistry streams,
+                                  net.ooder.chatnext.service.LlmModelService modelService) {
         this.chatService = chatService;
         this.store = store;
         this.settingsStore = settingsStore;
         this.streams = streams;
+        this.modelService = modelService;
     }
 
     /* ==================== auth ==================== */
@@ -193,25 +196,36 @@ public class StudioCompatController {
 
     @GetMapping("/api/studio/chat/models")
     public Map<String, Object> models() {
-        LlmSettings settings = settingsStore.get();
-        Map<String, Object> model = new LinkedHashMap<>();
-        model.put("id", settings.model());
-        model.put("name", settings.model());
-        model.put("provider", settings.provider());
-        model.put("contextLength", 32768);
-        model.put("available", true);
-        return Map.of("success", true, "currentModel", settings.model(), "models", List.of(model));
+        List<Map<String, Object>> list = new ArrayList<>();
+        for (Map<String, Object> model : modelService.modelViews()) {
+            if (Boolean.FALSE.equals(model.get("enabled"))) {
+                continue;
+            }
+            Map<String, Object> item = new LinkedHashMap<>();
+            item.put("id", model.get("id"));
+            item.put("name", model.get("displayName"));
+            item.put("provider", model.get("providerId"));
+            item.put("contextLength", 32768);
+            item.put("available", true);
+            list.add(item);
+        }
+        String current = modelService.resolve(null, null).modelId();
+        return Map.of("success", true, "currentModel", current == null ? "" : current, "models", list);
     }
 
     @PostMapping("/api/studio/chat/models/switch")
     public Map<String, Object> switchModel(@RequestBody(required = false) Map<String, Object> body) {
         String modelId = body == null ? null : stringValue(body.get("modelId"));
-        LlmSettings current = settingsStore.get();
-        if (modelId != null && !modelId.isBlank() && !modelId.equals(current.model())) {
-            settingsStore.save(new LlmSettings(current.provider(), current.baseUrl(),
-                    current.apiKey(), modelId, current.temperature()));
+        String conversationId = body == null ? null : stringValue(body.get("conversationId"));
+        if (modelId == null || modelId.isBlank()) {
+            return Map.of("success", false, "message", "modelId is required");
         }
-        return Map.of("success", true, "currentModel", settingsStore.get().model());
+        if (conversationId != null && !conversationId.isBlank()) {
+            modelService.bindConversation(conversationId, modelId);
+        } else {
+            modelService.makeDefault(modelId);
+        }
+        return Map.of("success", true, "currentModel", modelId);
     }
 
     @GetMapping("/api/studio/a2a/agents")

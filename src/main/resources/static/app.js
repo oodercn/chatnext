@@ -7,6 +7,8 @@
         agents: [],
         tools: [],
         settings: null,
+        models: [],
+        currentModelId: '',
         activeConversationId: '',
         eventSource: null,
         abortController: null,
@@ -182,6 +184,7 @@
             });
         }
         renderStoredEvents(events);
+        loadConversationModel();
         setStatus('空闲', 'idle');
     }
 
@@ -290,11 +293,64 @@
     }
 
     function updateModelBadge() {
-        if (!state.settings) {
-            $('modelBadge').textContent = '未配置模型';
+        var select = $('modelSelect');
+        if (!select) { return; }
+        if (state.currentModelId) {
+            select.value = state.currentModelId;
+        }
+        var current = state.models.filter(function (m) { return m.id === state.currentModelId; })[0];
+        select.title = current ? ((current.displayName || current.name) + ' · 当前会话')
+            : '跟随默认模型';
+    }
+
+    async function loadModels() {
+        try {
+            var result = await api('/api/chat/llm/models');
+            state.models = (result.models || []).filter(function (m) { return m.enabled !== false; });
+            renderModelSelect();
+        } catch (error) {
+            // 模型列表失败不阻断对话
+        }
+    }
+
+    function renderModelSelect() {
+        var select = $('modelSelect');
+        if (!select) { return; }
+        select.innerHTML = '';
+        state.models.forEach(function (m) {
+            var option = document.createElement('option');
+            option.value = m.id;
+            option.textContent = m.displayName || m.name;
+            select.appendChild(option);
+        });
+        updateModelBadge();
+    }
+
+    async function loadConversationModel() {
+        if (!state.activeConversationId) {
+            state.currentModelId = '';
+            updateModelBadge();
             return;
         }
-        $('modelBadge').textContent = state.settings.provider + ' · ' + state.settings.model;
+        try {
+            var result = await api('/api/chat/conversations/'
+                + encodeURIComponent(state.activeConversationId) + '/model');
+            state.currentModelId = result.modelId || '';
+            updateModelBadge();
+        } catch (error) {
+            state.currentModelId = '';
+        }
+    }
+
+    async function switchModel(modelId) {
+        if (!state.activeConversationId || !modelId) { return; }
+        await api('/api/chat/conversations/' + encodeURIComponent(state.activeConversationId) + '/model', {
+            method: 'PUT',
+            body: JSON.stringify({ modelId: modelId })
+        });
+        state.currentModelId = modelId;
+        updateModelBadge();
+        setStatus('已切换模型', 'idle');
     }
 
     function finishStream(ai, statusText, statusKind) {
@@ -734,6 +790,9 @@
         });
         $('settingsBtn').addEventListener('click', openSettings);
         $('settingsBtnTop').addEventListener('click', openSettings);
+        $('modelSelect').addEventListener('change', function () {
+            switchModel(this.value).catch(handleError);
+        });
         $('saveTokenBtn').addEventListener('click', function () { saveToken().catch(handleError); });
         $('tokenInput').addEventListener('keydown', function (event) {
             if (event.key === 'Enter') {
@@ -778,7 +837,8 @@
                 api('/api/chat/agents'),
                 api('/api/chat/tools'),
                 loadSettings(),
-                loadConversations()
+                loadConversations(),
+                loadModels()
             ]);
             state.agents = results[0];
             state.tools = results[1];

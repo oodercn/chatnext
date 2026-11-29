@@ -23,7 +23,7 @@ data: {"text":"你好"}
 
 | 事件 | data | 说明 |
 |---|---|---|
-| `connected` | `{conversationId, userMessageId}` | 流建立，会话已确定 |
+| `connected` | `{conversationId, userMessageId, modelId, model}` | 流建立，会话与模型已确定；`modelId` 为空表示跟随默认 |
 | `thinking` | `{text}` | 模型推理增量（若有） |
 | `step` | `{id, title, status}` | 任务步骤，status=`running/done` |
 | `tool_call` | `{id, name, arguments, status, result?}` | 工具调用与结果 |

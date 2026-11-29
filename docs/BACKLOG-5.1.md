@@ -92,7 +92,7 @@ curl -X POST "https://gitee.com/api/v5/repos/ooderCN/chatnext/issues" \
 
 ## CORE-03 多模型配置与路由
 
-**标签**：`area/core` `prio/p0` `scope/5.1` · **状态：SDK 侧已完成，应用侧待接入**
+**标签**：`area/core` `prio/p0` `scope/5.1` · **状态：核心链路已完成，降级/预算待做**
 
 **已完成（SDK）**
 
@@ -100,28 +100,29 @@ curl -X POST "https://gitee.com/api/v5/repos/ooderCN/chatnext/issues" \
 - 复用既有 `LlmRouterImpl` 策略（轮询 / 最低延迟 / 加权 / 成本）
 - 单元测试：`MultiLlmAdapterApiImplTest`
 
-**待做（chatnext）**
+**已完成（chatnext）**
 
-- 多模型 CRUD 接口与前端配置页
-- 会话内模型切换与降级事件提示
-- 旧 `llm-settings.json` 迁移
+- SQLite `llm_provider` / `llm_model` 表与 CRUD：`/api/chat/llm/providers`、`/api/chat/llm/models`
+- 会话级绑定：`PUT/GET /api/chat/conversations/{id}/model`
+- 解析顺序：显式模型 → 会话绑定 → `default` → 第一个启用模型 → 旧单配置
+- 旧 `llm-settings.json` 首次启动自动迁移为 `default` 供应商与模型
+- lite 工作台新增模型下拉，切换即写入会话绑定
+- 保留 `/api/chat/settings/llm`，保存时同步 `default` 记录
+
+**待做**
+
+- 按 agent 绑定模型（当前仅会话级）
+- 主模型失败自动降级并写 `progress` 事件（SDK 已具备 fallback，应用侧待接线）
+- 单轮 token 预算
+- 完整前端多模型管理页（当前 CRUD 先以 API + lite 下拉交付）
 
 **背景**：单配置是日常使用的第一道墙，也无法做降级。
 
-**交付**
-
-- [ ] 模型配置 CRUD：`GET/POST/PUT/DELETE /api/chat/settings/models`
-- [ ] 迁移：旧 `llm-settings.json` 自动转为首个模型，保持向后兼容
-- [ ] 按 agent 绑定模型；未绑定时用默认模型
-- [ ] 失败降级：主模型连接失败/超时切换到备用模型，并写 `progress` 事件
-- [ ] 单轮 token 预算：超预算截断历史并提示
-- [ ] 保留 `/api/chat/settings/llm` 兼容接口
-
 **验收**
 
-- 同一会话可在两个模型间切换，历史不丢
-- 主模型不可用时自动降级，前端可见降级提示
-- 旧配置文件升级后可直接启动
+- [x] 同一会话可在两个模型间切换，历史不丢
+- [ ] 主模型不可用时自动降级，前端可见降级提示
+- [x] 旧配置文件升级后可直接启动
 
 **依赖**：无
 

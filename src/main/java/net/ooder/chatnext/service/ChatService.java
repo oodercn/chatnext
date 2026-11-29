@@ -9,7 +9,6 @@ import net.ooder.chatnext.model.LlmResult;
 import net.ooder.chatnext.model.LlmSettings;
 import net.ooder.chatnext.model.Message;
 import net.ooder.chatnext.model.ToolCall;
-import net.ooder.chatnext.store.LlmSettingsStore;
 import net.ooder.chatnext.store.SqliteStore;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -42,25 +41,25 @@ public class ChatService {
     );
 
     private final SqliteStore store;
-    private final LlmSettingsStore settingsStore;
     private final ToolRegistry tools;
     private final LlmClient llm;
     private final ChatNextProperties properties;
     private final StreamRegistry streams;
+    private final LlmModelService modelService;
     private final ExecutorService executor = Executors.newVirtualThreadPerTaskExecutor();
 
     public ChatService(SqliteStore store,
-                       LlmSettingsStore settingsStore,
                        ToolRegistry tools,
                        LlmClient llm,
                        ChatNextProperties properties,
-                       StreamRegistry streams) {
+                       StreamRegistry streams,
+                       LlmModelService modelService) {
         this.store = store;
-        this.settingsStore = settingsStore;
         this.tools = tools;
         this.llm = llm;
         this.properties = properties;
         this.streams = streams;
+        this.modelService = modelService;
     }
 
     public List<AgentInfo> agents() {
@@ -108,12 +107,17 @@ public class ChatService {
         Conversation conversation = resolveConversation(conversationId, userText);
         AtomicBoolean cancelled = streams.register(conversation.id());
         try {
+            LlmModelService.ResolvedModel resolved = modelService.resolve(conversation.id(), null);
+            LlmSettings settings = resolved.toSettings();
             Message userMessage = store.addMessage(conversation.id(), "user", userText);
-            sink.event("connected", Map.of("conversationId", conversation.id(), "userMessageId", userMessage.id()));
-            store.addEvent(conversation.id(), "connected",
-                    Map.of("conversationId", conversation.id(), "userMessageId", userMessage.id()));
+            Map<String, Object> connected = new LinkedHashMap<>();
+            connected.put("conversationId", conversation.id());
+            connected.put("userMessageId", userMessage.id());
+            connected.put("modelId", modelService.conversationModel(conversation.id()));
+            connected.put("model", resolved.modelName());
+            sink.event("connected", connected);
+            store.addEvent(conversation.id(), "connected", connected);
 
-            LlmSettings settings = settingsStore.get();
             List<Map<String, Object>> messages = new ArrayList<>();
             messages.add(Map.of("role", "system", "content", systemPrompt(agentId)));
             for (Message message : store.listMessages(conversation.id(), properties.getMaxHistory())) {
