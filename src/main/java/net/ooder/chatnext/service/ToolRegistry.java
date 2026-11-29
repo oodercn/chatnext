@@ -10,12 +10,12 @@ import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.TreeMap;
+import java.util.concurrent.ConcurrentSkipListMap;
 
 @Component
 public class ToolRegistry {
 
-    private final Map<String, Tool> tools = new TreeMap<>();
+    private final Map<String, Tool> tools = new ConcurrentSkipListMap<>();
     private final ObjectMapper mapper;
 
     public ToolRegistry(List<Tool> toolList, ObjectMapper mapper) {
@@ -23,6 +23,15 @@ public class ToolRegistry {
         for (Tool tool : toolList) {
             tools.put(tool.name(), tool);
         }
+    }
+
+    /** 运行期注册工具（MCP 服务在启动后异步发现工具）。 */
+    public void register(Tool tool) {
+        tools.put(tool.name(), tool);
+    }
+
+    public boolean has(String name) {
+        return tools.containsKey(name);
     }
 
     public List<ToolInfo> list() {

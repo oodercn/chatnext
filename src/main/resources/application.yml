@@ -22,6 +22,12 @@ chatnext:
   max-history: ${CHATNEXT_MAX_HISTORY:20}
   max-tool-rounds: ${CHATNEXT_MAX_TOOL_ROUNDS:3}
   sse-timeout-ms: ${CHATNEXT_SSE_TIMEOUT_MS:300000}
+  mcp:
+    # MCP 客户端默认开启，但未配置 Server 时不启动任何外部进程
+    enabled: ${CHATNEXT_MCP_ENABLED:true}
+    # stdio 可执行文件白名单，默认空表示禁止启动本地 MCP 进程
+    allowed-commands: []
+    servers: []
 
 logging:
   level:

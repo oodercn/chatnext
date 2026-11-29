@@ -34,26 +34,33 @@ curl -X POST "https://gitee.com/api/v5/repos/ooderCN/chatnext/issues" \
 
 ## CORE-01 MCP 客户端
 
-**标签**：`area/core` `prio/p0` `scope/5.1`
+**标签**：`area/core` `prio/p0` `scope/5.1` · **状态：已实现（待发版）**
 
 **背景**：当前只有 3 个内置工具，外部能力必须改代码。MCP 是事实标准，接入一次即可复用整个生态。
 
 **交付**
 
-- [ ] 新增模块 `chatnext-mcp`，实现 stdio 与 HTTP/SSE 两种传输
-- [ ] 工具发现：读取 `tools/list`，把 JSON Schema 映射为现有 `Tool` 契约
-- [ ] 调用：`tools/call` 结果转为 `tool_call` 事件，支持超时与取消
-- [ ] 配置：`chatnext.mcp.servers[]`（name、transport、command/url、env、enabled）
-- [ ] 白名单：仅允许配置中声明的 Server；stdio 命令必须命中白名单
-- [ ] 与内置工具统一进 `ToolRegistry`，命名冲突时 MCP 工具加前缀
+- [x] 实现 stdio 与 HTTP/SSE 两种传输（本期先落在 `net.ooder.chatnext.mcp` 包内，5.1 core/app 拆分时抽为独立模块，避免破坏现行单模块构建）
+- [x] 工具发现：读取 `tools/list`，把 JSON Schema 映射为现有 `Tool` 契约
+- [x] 调用：`tools/call` 结果转为 `tool_call` 事件，支持超时与取消
+- [x] 配置：`chatnext.mcp.servers[]`（name、transport、command/url、env、headers、timeout）
+- [x] 白名单：仅允许配置中声明的 Server；stdio 命令必须命中 `chatnext.mcp.allowed-commands`
+- [x] 与内置工具统一进 `ToolRegistry`，MCP 工具统一前缀 `mcp_<server>_<tool>`
 
 **验收**
 
-- 接入 ≥2 个公开 MCP Server，各完成一次真实调用，事件流可回放
-- 未在白名单的 Server 启动时被拒绝，并输出明确日志
-- 单次调用超时后返回 `tool_call(error)`，不阻塞后续对话
+- [x] 接入 2 个公开 MCP Server：`mcp.deepwiki.com`（3 工具）、`gitmcp.io/docs`（5 工具），状态均为 READY
+- [x] 真实调用：`mcp_deepwiki_read_wiki_structure` 查询 `facebook/react` 成功返回页面结构
+- [x] 未在白名单的 Server 启动时被拒绝（`McpServerManagerTest`）
+- [x] 单次调用超时/错误返回 `tool_call(error)`，不阻塞后续对话
 
-**依赖**：无（建议在 CORE-02 之前）
+**证据**
+
+- 状态：`GET /api/chat/mcp/status` → 两个 server `state=READY`
+- 测试：`McpToolAdapterTest`、`HttpMcpTransportTest`、`McpServerManagerTest`（含 stdio 伪服务端到端）
+- 文档：[MCP.md](MCP.md)
+
+**遗留**：服务端反向请求（sampling/roots）未实现；运行期热加载未实现。
 
 ---
 

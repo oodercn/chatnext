@@ -118,6 +118,7 @@ SSE 事件见 [contracts/events.contract.json](contracts/events.contract.json) �
 - [Quickstart](docs/QUICKSTART.md)
 - [架构](docs/ARCHITECTURE.md)
 - [SSE 事件契约](docs/SSE.md)
+- [MCP 客户端](docs/MCP.md)
 - [发布说明 5.0.0](docs/RELEASE-5.0.0.md)
 - [5.1 路线图（下一期开源范围）](docs/ROADMAP-5.1.md)
 - [Maven Central 发布指南](docs/PUBLISHING.md)
@@ -127,6 +128,16 @@ SSE 事件见 [contracts/events.contract.json](contracts/events.contract.json) �
 - `http.fetch` 只允许 http/https，拒绝回环、私网、链路本地地址，不跟随重定向。
 - `file.read` 只能读取 `CHATNEXT_WORK_DIR` 下的文件，拒绝路径穿越与符号链接逃逸。
 - `time.now` 无参数。
+
+## MCP 工具
+
+5.1 起支持接入外部 MCP Server，工具统一以 `mcp_<server>_<tool>` 注册：
+
+- stdio：必须命中 `chatnext.mcp.allowed-commands` 白名单，否则拒绝启动
+- http：支持 JSON 响应与响应内 SSE
+- 状态查询：`GET /api/chat/mcp/status`
+
+详见 [docs/MCP.md](docs/MCP.md)。
 
 ## 安全说明
 
