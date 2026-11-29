@@ -282,19 +282,19 @@ curl -X POST "https://gitee.com/api/v5/repos/ooderCN/chatnext/issues" \
 
 ## TEST-02 沙箱与越权
 
-**标签**：`area/test` `prio/p0` `scope/5.1`
+**标签**：`area/test` `prio/p0` `scope/5.1` · **状态：已完成**
 
 **交付**
 
-- [ ] 路径穿越、绝对路径、符号链接逃逸
-- [ ] 私网/回环/链路本地地址、重定向
-- [ ] 写操作越权与大小上限
-- [ ] MCP stdio 命令白名单
+- [x] 路径穿越、绝对路径、符号链接逃逸（`ToolSafetyTest#fileToolsRejectSymlinkEscape` 等）
+- [x] 私网/回环/链路本地地址、重定向（`HostGuard` 覆盖元数据地址、组播、`.local`/`.internal`；HTTP 工具禁止跟随重定向）
+- [x] 写操作越权与大小上限（`file.write`/`file.patch` 绝对路径、越界、超限均拒绝且无副作用）
+- [x] MCP stdio 命令白名单（越权命令与空命令均拒绝）
 
 **验收**
 
-- 全部用例通过且无副作用（临时目录校验）
-- 拒绝路径均返回统一错误码
+- [x] 全部用例通过且无副作用（临时目录校验，共 49 例通过）
+- [x] 拒绝路径均返回统一错误码（`IllegalArgumentException` → API 400 / `tool_call(error)`）
 
 **依赖**：CORE-01、CORE-02
 

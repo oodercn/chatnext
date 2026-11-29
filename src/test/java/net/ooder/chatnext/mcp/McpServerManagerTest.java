@@ -39,6 +39,25 @@ class McpServerManagerTest {
     }
 
     @Test
+    void rejectsStdioServerWithoutCommand() {
+        ToolRegistry registry = new ToolRegistry(List.of(), mapper);
+        McpProperties properties = new McpProperties();
+        properties.setAllowedCommands(List.of("java"));
+        McpServerManager manager = new McpServerManager(registry, properties, mapper);
+
+        McpServerConfig config = new McpServerConfig();
+        config.setName("empty");
+        config.setTransport("stdio");
+
+        manager.startOne(config);
+
+        Map<String, Object> status = manager.statuses().get(0);
+        assertEquals("ERROR", status.get("state"));
+        assertTrue(String.valueOf(status.get("error")).contains("requires command"), String.valueOf(status));
+        manager.shutdown();
+    }
+
+    @Test
     void startsFakeStdioServerAndRegistersTools() {
         ToolRegistry registry = new ToolRegistry(List.of(), mapper);
         McpProperties properties = new McpProperties();
