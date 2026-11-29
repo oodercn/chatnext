@@ -1,0 +1,13 @@
+.git
+.github
+.gitignore
+.idea
+.vscode
+target
+data
+workspace
+*.log
+*.db
+*.db-shm
+*.db-wal
+.env

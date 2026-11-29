@@ -10,11 +10,17 @@
 
 ## 开发
 
+要求 JDK 25、Maven 3.9+。
+
 ```bash
 export CHATNEXT_TOKEN=dev-token
 mvn test
 mvn spring-boot:run
 ```
+
+## 行为准则
+
+参与本项目即表示同意遵守 [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md)。
 
 ## 提交签名
 

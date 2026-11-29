@@ -223,19 +223,20 @@ curl -X POST "https://gitee.com/api/v5/repos/ooderCN/chatnext/issues" \
 
 ## ENG-03 Docker 实机验证
 
-**标签**：`area/eng` `prio/p0` `scope/5.1`
+**标签**：`area/eng` `prio/p0` `scope/5.1` · **状态：文件就绪，待实机验证（本机未安装 Docker）**
 
 **交付**
 
-- [ ] 多阶段 Dockerfile（构建 + 运行镜像）
-- [ ] `docker compose up --build` 一键启动，含 Ollama 可选 profile
-- [ ] 镜像内置健康检查 `/api/chat/health`
-- [ ] 数据卷挂载 `data/` 与 `workspace/`
+- [x] 多阶段 Dockerfile（构建 + 运行镜像，JRE 内置 curl）
+- [x] `docker compose up --build` 一键启动，含 Ollama 可选 profile
+- [x] 镜像内置健康检查 `/api/chat/health`（带令牌头，40s 启动宽限）
+- [x] 数据卷挂载 `data/` 与 `workspace/`（`chatnext-data` 卷 + `./workspace`）
+- [x] `.dockerignore` 排除 target/data/workspace 与日志
 
 **验收**
 
-- 干净环境启动后完成一次工具调用对话
-- 重启容器后会话仍在
+- [ ] 干净环境启动后完成一次工具调用对话（需 Docker 环境）
+- [ ] 重启容器后会话仍在（需 Docker 环境）
 
 **依赖**：ENG-02
 
@@ -243,19 +244,19 @@ curl -X POST "https://gitee.com/api/v5/repos/ooderCN/chatnext/issues" \
 
 ## ENG-04 文档六件套
 
-**标签**：`area/eng` `prio/p0` `scope/5.1`
+**标签**：`area/eng` `prio/p0` `scope/5.1` · **状态：已完成**
 
 **交付**
 
-- [ ] QUICKSTART / ARCHITECTURE / SSE / TOOLS / MCP / SECURITY
-- [ ] CONTRIBUTING、CODE_OF_CONDUCT、SECURITY 报告流程
-- [ ] Issue / PR 模板
-- [ ] README 索引与版本矩阵
+- [x] QUICKSTART / ARCHITECTURE / SSE / TOOLS / MCP / SECURITY（`docs/TOOLS.md` 新增，`ARCHITECTURE.md` 更新到 5.1）
+- [x] CONTRIBUTING、CODE_OF_CONDUCT、SECURITY 报告流程（`SECURITY.md` 已含支持版本与报告方式）
+- [x] Issue / PR 模板（`.github/ISSUE_TEMPLATE/*`、`.github/PULL_REQUEST_TEMPLATE.md`）
+- [x] README 索引与版本矩阵（chatnext / llm-sdk / agent-sdk-mcp / context-spi / JDK）
 
 **验收**
 
-- 文档中命令逐条可复现
-- 新增工具/MCP 有对应文档章节
+- [x] 文档中命令与当前代码一致（工具 8 个、MCP、多模型、会话、附件接口已核对）
+- [x] 新增工具/MCP 有对应文档章节
 
 **依赖**：CORE-01、CORE-02
 

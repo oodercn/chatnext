@@ -2,17 +2,17 @@
 
 对话即工作台。chatnext 是 Ooder 5.0 开源计划中的旗舰 MVP：一个单机可跑的对话工作台，支持流式回答、工具调用、任务时间线与 LLM 配置。
 
-## MVP 范围
+## 能力范围
 
 - 流式对话（SSE，GET 与 POST 两种入口）
-- 依赖 5.0 基线：`net.ooder:llm-sdk:5.0.1`、`net.ooder:context-spi:5.0.1`
+- 依赖基线：`net.ooder:llm-sdk:5.1.0-SNAPSHOT`、`net.ooder:agent-sdk-mcp:5.1.0-SNAPSHOT`、`net.ooder:context-spi:5.0.1`
 - 单用户固定令牌
-- 本地 SQLite 会话、消息与任务事件
-- 内置 Ollama + 外接 OpenAI 兼容接口
-- 独立 LLM 配置界面
+- 本地 SQLite 会话、消息、任务事件、附件与多模型配置
+- 内置 Ollama + 外接 OpenAI 兼容接口；多供应商 CRUD、会话/智能体绑定、失败降级
+- 8 个内置工具（`time.now`、`http.fetch`、`http.post`、`file.read`、`file.list`、`file.write`、`file.patch`、`json.query`）+ MCP 外部工具
+- 会话生命周期：重命名、软删除、回收站、导出 Markdown、全文搜索、事件分页
+- 附件解析：txt / md / pdf
 - `@` 智能体选择、停止生成、任务面板恢复
-- 三个工具：`time.now`、`http.fetch`、`file.read`
-- 任务面板：步骤、工具调用、结果
 
 不在 MVP：RBAC、审计、多租户、业务域工具、设计器、集群。RBAC 与审计在 M4 以 MIT 开源。
 
@@ -87,6 +87,7 @@ docker compose up --build
 
 | 方法 | 路径 | 说明 |
 |---|---|---|
+| GET | `/api/chat/health` | 健康检查，返回 jar 实际版本 |
 | GET | `/api/chat/stream` | SSE 对话流（短消息 / EventSource） |
 | POST | `/api/chat/stream` | SSE 对话流（长消息 / fetch 流式读取） |
 | POST | `/api/chat/stop` | 停止当前会话的生成 |
@@ -95,11 +96,21 @@ docker compose up --build
 | GET | `/api/chat/conversations/{id}/messages` | 历史消息 |
 | GET | `/api/chat/conversations/{id}/events` | 任务/工具事件（用于恢复任务面板） |
 | GET | `/api/chat/agents` | 智能体列表 |
-| GET | `/api/chat/tools` | 工具列表 |
+| GET | `/api/chat/tools` | 工具列表（含 MCP） |
+| GET | `/api/chat/mcp/status` | MCP Server 连接状态 |
 | GET | `/api/chat/models` | 当前模型 |
-| GET/PUT | `/api/chat/settings/llm` | 读取/保存 LLM 配置 |
+| GET/POST | `/api/chat/llm/providers` | 供应商列表 / 新增 |
+| PUT/DELETE | `/api/chat/llm/providers/{id}` | 更新 / 删除供应商 |
+| GET/POST | `/api/chat/llm/models` | 模型列表 / 新增 |
+| PUT/DELETE | `/api/chat/llm/models/{id}` | 更新 / 删除模型 |
+| POST | `/api/chat/llm/models/{id}/test` | 模型连通性测试 |
+| GET | `/api/chat/llm/agents` | 智能体模型绑定 |
+| PUT | `/api/chat/llm/agents/{agentId}` | 绑定智能体默认模型 |
+| GET/PUT | `/api/chat/settings/llm` | 读取/保存 LLM 配置（兼容旧接口） |
 | POST | `/api/chat/settings/llm/test` | 连通性测试 |
 | POST | `/api/chat/confirm` | 人工确认占位 |
+
+会话生命周期、附件与 MCP 相关接口见下方对应章节。
 
 SSE 事件见 [contracts/events.contract.json](contracts/events.contract.json) 与 [docs/SSE.md](docs/SSE.md)。
 
@@ -117,14 +128,25 @@ SSE 事件见 [contracts/events.contract.json](contracts/events.contract.json) �
 
 发布状态与操作见 [docs/PUBLISHING.md](docs/PUBLISHING.md)。
 
+## 版本矩阵
+
+| chatnext | llm-sdk | agent-sdk-mcp | context-spi | JDK |
+|---|---|---|---|---|
+| 5.0.x | 5.0.1 | — | 5.0.1 | 25 |
+| 5.1.x | 5.1.0 | 5.1.0 | 5.0.1 | 25 |
+
 ## 文档
 
 - [Quickstart](docs/QUICKSTART.md)
 - [架构](docs/ARCHITECTURE.md)
+- [工具参考](docs/TOOLS.md)
 - [SSE 事件契约](docs/SSE.md)
 - [MCP 客户端](docs/MCP.md)
+- [贡献指南](CONTRIBUTING.md)
+- [行为准则](CODE_OF_CONDUCT.md)
+- [安全策略](SECURITY.md)
 - [发布说明 5.0.0](docs/RELEASE-5.0.0.md)
-- [5.1 路线图（下一期开源范围）](docs/ROADMAP-5.1.md)
+- [5.1 路线图](docs/ROADMAP-5.1.md) 与 [Issue 清单](docs/BACKLOG-5.1.md)
 - [Maven Central 发布指南](docs/PUBLISHING.md)
 
 ## 会话
@@ -135,6 +157,14 @@ SSE 事件见 [contracts/events.contract.json](contracts/events.contract.json) �
 - `GET /api/chat/conversations/search?q=` 标题与消息全文搜索
 - `GET /api/chat/conversations/{id}/export` 导出 Markdown
 - `GET /api/chat/conversations/{id}/events/page?page=&size=` 任务事件分页
+- `GET/PUT /api/chat/conversations/{id}/model` 读取/切换会话模型
+
+## 多模型
+
+- 供应商与模型存在 SQLite（`llm_provider` / `llm_model`），旧 `llm-settings.json` 首次启动自动迁移为 `default`
+- 解析顺序：显式模型 → 会话绑定 → 智能体绑定 → SDK 选路 → `default` → 首个启用模型 → 旧单配置
+- 主模型无产出即失败时自动降级到 `fallbackModel`，并通过 `progress` 事件提示
+- 单轮 token 预算由 `CHATNEXT_TOKEN_BUDGET` 控制，超出时截断最旧历史
 
 ## 附件
 
@@ -152,6 +182,8 @@ SSE 事件见 [contracts/events.contract.json](contracts/events.contract.json) �
 - `json.query` 纯本地计算，不访问网络。
 - `shell` 默认不注册；设置 `CHATNEXT_SHELL_ENABLED=true` 后仍需在 `chatnext.tools.shell.allowed-commands` 中显式放行命令。
 - `time.now` 无参数。
+
+完整参数、返回值与错误约定见 [docs/TOOLS.md](docs/TOOLS.md)。
 
 ## MCP 工具
 
