@@ -1,0 +1,270 @@
+/* ==========================================================================
+ * Ooder 基础类样式 — 所有主题共享
+ * 版本: v3.0
+ * 路径: /ood/css/ood-base.css
+ *
+ * 本文件包含所有主题共享的 CSS 类样式规则。
+ * 所有颜色/间距/圆角等均通过 CSS 变量引用，由 theme-vars.css 统一管理。
+ * 主题切换通过 html[data-theme] 属性实现，无需加载不同的类样式文件。
+ *
+ * 加载顺序: theme-vars.css → ood-base.css → 组件CSS → appearance/*/theme.css
+ * ========================================================================== */
+
+/* 根字号 16：所有 --ood-* 刻度按 16 基准书写（0.875rem=14、0.25rem=4、1.5rem=24）。
+   正文由 body 显式 14，布局几何由 --ood-layout-unit:12px 另管，三者互不继承推导 */
+html { box-sizing: border-box; font-size: 16px; }
+*, *:before, *:after { box-sizing: inherit; }
+
+body {
+    font-family: var(--ood-font-family);
+    color: var(--ood-text);
+    background-color: var(--ood-bg);
+    line-height: var(--ood-line-height-md);
+    font-size: var(--ood-font-size-sm);
+}
+
+/* 文本控件显式 14（不吃 html 的 16）：sm=0.875rem×16=14。改这里会影响全部文本控件字号 */
+.ood-ui-ctrl, .ood-ui-reset {
+    color: var(--ood-text);
+    font-size: var(--ood-font-size-sm);
+    font-weight: 400;
+    line-height: var(--ood-line-height-md);
+}
+
+/* B2（2026-11-10）：显式布局锚点。渲染期由 ood.UI.$markEmBoxes 给带 em 几何的节点打类，
+   字号钉 12——不能让这些节点跟着正文 14 放大（.ood-ui-ctrl 一类双语义，见验收清单 L-22）。
+   放在 .ood-ui-ctrl 之后，同特异性下后者生效 */
+.ood-em-box,
+.ood-ui-ctrl.ood-em-box { font-size: var(--ood-layout-unit); }
+
+/* DSM-UI-11：面板基准由 token 直接给出，不继承祖先链。渲染期祖先链尚未定稿时，
+   面板会继承到 12.5~14 的中间字号，$px2em 据此把宽度写小且之后不再重写；
+   面板最终态本就是 12，这里只是把"定稿后的值"提前到任意时刻。见
+   docs/audit-dsm-vs-org-20261110/render-width-jitter-20261111.md §五。 */
+.ood-block-panel { font-size: var(--ood-layout-unit, 12px); }
+
+/* P0 可达性（2026-11-12，方案 B）：运行期外壳 #demoContent 在"子节点全部 dock 定位"时会被
+   UI.js $dock → adjustOverflow 打上 .ood-css-noscroll（overflow:hidden）。当内容因
+   FormLayout autogrow 高出容器时（GridView 实测 1108 vs 824），这条规则把 284px 直接裁掉、
+   且用户不可滚。这里只对"运行时外壳"放开纵向滚动：特异性 0,2,0 高于引擎
+   .ood-css-noscroll(0,1,0)，零 !important、不影响其它容器与其它 class。
+   3 页实测（GridView / HiddenFieldList / AggMenuInfo）：无内层滚动、无横向滚动、
+   无 body 高度变化，末组与状态按钮均回到可视区。见
+   docs/audit-dsm-vs-org-20261110/dsm-uiue-audit-20261112.md §8.3。 */
+.demo-content.ood-css-noscroll { overflow-y: auto; }
+
+/* 手工册截图复核 #3：MenuBar 拖拽手柄复用 ood.ini.img_handler（4×4 白/透明点阵 GIF，
+   repeat-y），在深色底上呈高对比虚线，截图里像"滚动条残影"。这里只换绘制，不改
+   width/cursor，也不动 GIF 资源本身（ToolBar.js:470 同样复用它，故限定在
+   .ood-ui-menubar 下）。特异性 0,2,0 高于引擎的 .ood-menubar-handler(0,1,0)，
+   不依赖加载顺序，零 !important。见 docs/audit-dsm-vs-org-20261110/manual-screenshots-7items-review-20261111.md。 */
+.ood-ui-menubar .ood-menubar-handler {
+    background-image: repeating-linear-gradient(to bottom, var(--ood-border) 0 2px, transparent 2px 4px);
+}
+
+.ood-title-node { font-weight: 600; color: var(--ood-text-heading); margin-bottom: var(--ood-spacing-sm); }
+.ood-dialog-tbar-focus { color: var(--ood-text); }
+.ood-group-caption { color: var(--ood-text); font-weight: 500; }
+.oodfont, .oodcon { font-size: 1.2rem; font-weight: 500; }
+.oodfont-active, .oodcon-active { font-size: 1.2rem; font-weight: 500; color: var(--ood-primary-active); }
+
+.ood-highlight, .ood-ui-ctrl-highlight, .ood-node-highlight,
+.ood-tabs-caption-checked, .ood-uibar-checked, .ood-uibar-expand,
+.ood-uimenu-hover, .ood-uimenu-active { color: var(--ood-info); font-weight: 500; }
+
+.ood-bgcolor { background-color: var(--ood-bg); color: var(--ood-text); }
+
+.ood-uibase {
+    background-color: var(--ood-bg-secondary);
+    border-color: var(--ood-border);
+    color: var(--ood-text);
+    border-radius: var(--ood-radius-md);
+    transition: all var(--ood-transition-fast);
+}
+
+.ood-foldingtabs-caption { color: var(--ood-text); }
+
+.ood-uibar {
+    background-color: var(--ood-bg);
+    border-radius: var(--ood-radius-md);
+    transition: all var(--ood-transition-fast);
+    color: var(--ood-text);
+}
+.ood-uibar .ood-layout-move { background-color: var(--ood-bg); }
+.ood-uibar-hover { background-color: var(--ood-bg-hover); border-color: var(--ood-border-light); }
+
+.ood-uibar-active, .ood-uibar-checked, .ood-uibar-expand,
+.ood-uimenu-hover, .ood-uimenu-active {
+    background-color: var(--ood-bg-active);
+    border-color: var(--ood-info);
+    color: var(--ood-info);
+    box-shadow: var(--ood-shadow-sm);
+    transform: translateY(-1px);
+}
+
+.ood-uibar-focus, .ood-uibar-top-focus .ood-uibar-tdl,
+.ood-uibar-top-focus .ood-uibar-tdm, .ood-uibar-top-focus .ood-uibar-tdr {
+    background-color: var(--ood-bg);
+    color: var(--ood-text);
+    box-shadow: var(--ood-shadow-sm);
+}
+
+.ood-uiborder, .ood-uiborder-flat { border-color: var(--ood-border); }
+
+.ood-uiborder-box {
+    border-width: 1px; border-style: solid;
+    border-color: var(--ood-border);
+    border-radius: var(--ood-radius-md);
+    transition: border-color var(--ood-transition-fast);
+}
+
+.ood-uiborder-l { border-left: 1px solid var(--ood-border); }
+.ood-uiborder-t { border-top: 1px solid var(--ood-border-light); }
+.ood-uiborder-r { border-right: 1px solid var(--ood-border); }
+.ood-uiborder-b, .ood-uitem-split { border-bottom: 1px solid var(--ood-border); }
+
+.ood-uiborder-outset { border-color: var(--ood-border-light) var(--ood-border) var(--ood-border) var(--ood-border-light); }
+.ood-uiborder-inset, .ood-uiborder-hidden-active, .ood-uiborder-hidden-checked { border-color: var(--ood-border) var(--ood-border-light) var(--ood-border-light) var(--ood-border); }
+.ood-uiborder-hidden-active, .ood-uiborder-hidden-checked { background: var(--ood-bg-hover); }
+.ood-uiborder-dark, .ood-uiborder-flat-hover, .ood-tabs-item { border-color: var(--ood-border); }
+.ood-uiborder-light, .ood-uiborder-hidden-hover { border-color: var(--ood-border); }
+.ood-uiborder-hover { border-color: var(--ood-border-light); }
+
+.ood-uitembg-hover, .ood-uitembg-active, .ood-uitembg-checked {
+    background-color: var(--ood-bg-hover);
+    border-color: var(--ood-border);
+    border-radius: var(--ood-radius-md);
+    transition: all var(--ood-transition-fast);
+    background-image: none;
+}
+.ood-uitembg-hover { background-color: var(--ood-bg-hover); transform: translateY(-1px); }
+.ood-uitembg-active { background-color: var(--ood-bg-active); color: var(--ood-text); box-shadow: var(--ood-shadow-sm); }
+.ood-uitembg-checked { background-color: var(--ood-bg-active); color: var(--ood-info); box-shadow: var(--ood-shadow-sm); border-left: solid 3px var(--ood-info); }
+
+.ood-uigradient {
+    color: var(--ood-text); background: var(--ood-bg);
+    border-color: var(--ood-border); box-shadow: var(--ood-shadow-inner);
+    border-radius: var(--ood-radius-md); filter: none; -ms-filter: none;
+}
+.ood-uigradient-hover, .ood-uigradient:hover {
+    border-color: var(--ood-info); background: var(--ood-bg-hover);
+    transform: translateY(-1px);
+    background-image: linear-gradient(to bottom, var(--ood-bg-hover) 0%, var(--ood-bg-secondary) 100%);
+}
+.ood-uigradient-active, .ood-uigradient-checked, .ood-uigradient-expand, .ood-uigradient:active {
+    background: var(--ood-bg-active); color: var(--ood-info); box-shadow: var(--ood-shadow-sm);
+    background-image: linear-gradient(to bottom, var(--ood-bg) 0%, var(--ood-bg-active) 100%);
+}
+
+.ood-uicon-main, .ood-uicon-maini { background-color: var(--ood-bg); border-color: var(--ood-border); border-radius: var(--ood-radius-md); background-image: none; }
+
+.ood-uibar-top .ood-uibar-tdlt, .ood-uibar-top .ood-uibar-tdmt, .ood-uibar-top .ood-uibar-tdrt,
+.ood-uibar-top-s .ood-uibar-tdl, .ood-uibar-top-s .ood-uibar-tdm, .ood-uibar-top-s .ood-uibar-tdr,
+.ood-uibar-bottom .ood-uibar-tdl, .ood-uibar-bottom .ood-uibar-tdm, .ood-uibar-bottom .ood-uibar-tdr,
+.ood-uibar-bottom-s .ood-uibar-tdl, .ood-uibar-bottom-s .ood-uibar-tdm, .ood-uibar-bottom-s .ood-uibar-tdr { background-image: none; background-color: var(--ood-bg); }
+
+.ood-uibar-top .ood-uibar-tdl, .ood-uibar-top .ood-uibar-tdm, .ood-uibar-top .ood-uibar-tdr { background-image: none; background-color: var(--ood-bg); }
+
+.ood-uicell, .ood-treegrid-cells1, .ood-treegrid-cells2 { background-color: var(--ood-bg-secondary); color: var(--ood-text); }
+.ood-treegrid-trbody { background-color: var(--ood-bg-secondary); color: var(--ood-text-light) !important; }
+.ood-uicell-alt, .ood-treegrid-cells1-alt, .ood-treegrid-cells2-alt { background-color: var(--ood-bg); color: var(--ood-text); }
+.ood-treegrid-cells1-hover, .ood-treegrid-cells2-hover { background-color: var(--ood-bg-hover); }
+.ood-treegrid-cells1-active, .ood-treegrid-cells2-active, .ood-treegrid-cell-active, .ood-treegrid-cell-active .ood-treegrid-cella { background-color: var(--ood-bg-active); }
+.ood-treegrid-cells1-hot, .ood-treegrid-cells2-hot { background-color: var(--ood-warning); }
+.ood-uicell-checked, .ood-treegrid-cell-checked, .ood-treegrid-cells1-checked, .ood-treegrid-cells2-checked { background-color: var(--ood-bg); color: var(--ood-info); }
+.ood-uicell-hover, .ood-treegrid-cell-hover { background-color: var(--ood-bg-hover) !important; }
+
+::-webkit-scrollbar { width: 10px; height: 10px; }
+::-webkit-scrollbar-track { background: var(--ood-bg-secondary); border-radius: 5px; }
+::-webkit-scrollbar-thumb { background: var(--ood-border); border-radius: 5px; transition: background var(--ood-transition-fast); }
+::-webkit-scrollbar-thumb:hover { background: var(--ood-info); }
+
+.ood-textbox, .ood-textarea, .ood-combobox {
+    background-color: var(--ood-bg-input); border-color: var(--ood-border);
+    color: var(--ood-text); border-radius: var(--ood-radius-md);
+    transition: all var(--ood-transition-fast); padding: 0.375rem 0.75rem;
+}
+.ood-textbox:focus, .ood-textarea:focus, .ood-combobox:focus { border-color: var(--ood-info); box-shadow: var(--ood-input-shadow-focus); outline: none; }
+
+.ood-button {
+    background-color: var(--ood-bg-secondary); border-color: var(--ood-border);
+    color: var(--ood-text); border-radius: var(--ood-radius-md);
+    transition: all var(--ood-transition-fast); padding: 0.375rem 0.75rem; font-weight: 500;
+}
+.ood-button:hover { background-color: var(--ood-bg-hover); border-color: var(--ood-info); transform: translateY(-1px); }
+.ood-button:active { background-color: var(--ood-bg-active); color: var(--ood-info); transform: translateY(0); }
+
+.ood-tabs-item { background-image: none; background-color: var(--ood-bg); border-bottom: 2px solid transparent; transition: all var(--ood-transition-fast); border-radius: var(--ood-radius-sm) var(--ood-radius-sm) 0 0; }
+.ood-tabs-item-hover { background-color: var(--ood-bg-hover); background-image: none; }
+.ood-tabs-item-active { background-color: var(--ood-bg-active); background-image: none; }
+.ood-tabs-item-checked { background-color: var(--ood-bg-secondary); background-image: none; border-bottom: 2px solid var(--ood-info); }
+
+.ood-list-item { border-left: 3px solid transparent; transition: all var(--ood-transition-fast); }
+.ood-list-item-checked { border-left: 3px solid var(--ood-info); background-color: var(--ood-bg-secondary); }
+
+.code-block { background-color: var(--ood-bg-secondary); border: 1px solid var(--ood-border); border-radius: var(--ood-radius-md); padding: var(--ood-spacing-md); margin: var(--ood-spacing-md) 0; font-family: 'SF Mono', SFMono-Regular, ui-monospace, Menlo, Consolas, monospace; overflow-x: auto; }
+.ood-popmenu { background-color: var(--ood-bg); }
+.code-line { color: var(--ood-text); }
+.code-comment { color: var(--ood-text-muted); }
+.code-keyword { color: var(--ood-error); }
+.code-string { color: var(--ood-primary-light); }
+.code-number { color: var(--ood-warning); }
+.code-function { color: var(--ood-primary-active); }
+
+.ood-btn-container { background-color: var(--ood-bg); color: var(--ood-text); }
+.ood-buttonviews-icon { font-size: 1.5em; }
+.ood-btn { background-color: var(--ood-bg); color: var(--ood-text); border-radius: var(--ood-radius-md); transition: all var(--ood-transition-fast); display: inline-flex; align-items: center; justify-content: center; gap: 0.5em; user-select: none; font-weight: 500; }
+.ood-btn:hover { background-color: var(--ood-primary-hover); box-shadow: var(--ood-shadow-sm); transform: translateY(-1px); }
+.ood-btn:active { background-color: var(--ood-bg); transform: translateY(1px); color: var(--ood-primary-active); box-shadow: var(--ood-shadow-sm); }
+.ood-btn-primary { background-color: var(--ood-primary); color: var(--ood-text-on-primary); }
+.ood-btn-secondary { background-color: var(--ood-bg-light); color: var(--ood-text); }
+.ood-btn-outline { background-color: transparent; color: var(--ood-primary); border: 1px solid var(--ood-primary); }
+.ood-btn-small { padding: 0.25em 0.5em; font-size: 0.875em; }
+.ood-btn-medium { padding: 0.5em 1em; font-size: 1em; }
+.ood-btn-large { padding: 0.75em 1.5em; font-size: 1.25em; }
+.ood-btn-container[class*="atleft"] .ood-uibar, .ood-btn-container[class*="atright"] .ood-uibar { display: block !important; width: 100%; }
+.ood-btn-container[class*="atleft"] .ood-uibar .ood-title-node, .ood-btn-container[class*="atright"] .ood-uibar .ood-title-node { display: none; }
+.ood-btn-container[class*="atleft"] .ood-uibar.ood-uibar-checked .ood-title-node, .ood-btn-container[class*="atright"] .ood-uibar.ood-uibar-checked .ood-title-node { display: inline; }
+
+.ood-foldingtabs-item { margin-bottom: var(--ood-spacing-md); padding: 0; position: relative; overflow: hidden; border-radius: var(--ood-radius-md); box-shadow: var(--ood-shadow-sm); transition: all var(--ood-transition-normal); background-color: var(--ood-bg-card); }
+.ood-foldingtabs-item:hover { box-shadow: var(--ood-shadow-md); transform: translateY(-2px); }
+.ood-foldingtabs-header { cursor: pointer; position: relative; overflow: hidden; border-radius: var(--ood-radius-md) var(--ood-radius-md) 0 0; transition: all var(--ood-transition-fast); background-color: var(--ood-bg-surface); border-bottom: 1px solid var(--ood-border); }
+.ood-foldingtabs-header:hover { background-color: var(--ood-bg-hover); }
+.ood-foldingtabs-title { display: flex; align-items: center; position: relative; white-space: nowrap; overflow: hidden; padding: var(--ood-spacing-md); }
+.ood-foldingtabs-caption { white-space: nowrap; flex: 1; font-size: var(--ood-font-size-lg); font-weight: 500; color: var(--ood-text); transition: color var(--ood-transition-fast); padding: var(--ood-spacing-xs); }
+.ood-foldingtabs-header:hover .ood-foldingtabs-caption { color: var(--ood-info); }
+.ood-foldingtabs-message { font-size: var(--ood-font-size-base); color: var(--ood-text-muted); padding: var(--ood-spacing-xs); }
+.ood-foldingtabs-toggle { font-size: 1.25rem; margin-right: 0.75rem; transition: transform var(--ood-transition-normal); color: var(--ood-text-muted); }
+.ood-foldingtabs-toggle.-checked { transform: rotate(90deg); color: var(--ood-info); }
+.ood-foldingtabs-icon { font-size: 1.25rem; margin-right: 0.75rem; transition: color var(--ood-transition-fast); color: var(--ood-text-muted); }
+.ood-foldingtabs-header:hover .ood-foldingtabs-icon { color: var(--ood-info); }
+.ood-foldingtabs-body { display: none; position: relative; max-height: 0; opacity: 0; transition: all var(--ood-transition-normal); border-radius: 0 0 var(--ood-radius-md) var(--ood-radius-md); }
+.ood-foldingtabs-body-open { animation: ood-foldingtabs-open 0.3s ease-out; }
+.ood-foldingtabs-panel { overflow: auto; padding: 1rem; border-radius: 0 0 var(--ood-radius-md) var(--ood-radius-md); border-top: none; }
+.ood-foldingtabs-tleft { display: flex; align-items: center; position: relative; white-space: nowrap; overflow: hidden; flex: 1; }
+.ood-foldingtabs-tright { display: flex; align-items: center; position: relative; white-space: nowrap; overflow: hidden; margin-left: auto; }
+.ood-foldingtabs-commands { padding: 0.25em 0 0 0.25em; vertical-align: middle; position: relative; }
+.ood-foldingtabs-tag-commands { padding: 0; margin: 0; vertical-align: middle; }
+.ood-foldingtabs-commands .oodfont { font-size: 1.1rem; margin-left: 0.5rem; color: var(--ood-text-muted); transition: color var(--ood-transition-fast); }
+.ood-foldingtabs-commands .oodfont:hover { color: var(--ood-info); }
+.ood-foldingtabs-icon:hover { color: var(--ood-info); }
+.ood-foldingtabs-body-inner { padding: 0 .25em; }
+.ood-foldingtabs-item.-checked .ood-foldingtabs-caption { font-weight: 600; color: var(--ood-info); }
+.ood-foldingtabs-item.-checked .ood-foldingtabs-body { display: block; max-height: 800px; opacity: 1; }
+
+@keyframes ood-foldingtabs-open { from { opacity: 0; transform: translateY(-10px); } to { opacity: 1; transform: translateY(0); } }
+
+.ood-message-bubble { background-color: var(--ood-message-bubble-bg); color: var(--ood-message-bubble-text); border: 1px solid var(--ood-message-bubble-border); border-radius: var(--ood-radius-md); padding: var(--ood-spacing-sm) var(--ood-spacing-md); box-shadow: var(--ood-message-bubble-shadow); max-width: 70%; word-wrap: break-word; position: relative; }
+.ood-message-bubble-sent { background-color: var(--ood-primary); color: var(--ood-text-on-primary); border-color: var(--ood-primary); margin-left: auto; }
+.ood-message-bubble-received { background-color: var(--ood-bg-light); color: var(--ood-text); border-color: var(--ood-border); margin-right: auto; }
+.ood-message-bubble-timestamp { font-size: var(--ood-font-size-xs); color: var(--ood-text-muted); margin-top: var(--ood-spacing-xs); }
+
+.ood-canvas-grid { background-color: var(--ood-canvas-bg); position: relative; }
+.ood-canvas-grid-point { fill: var(--ood-canvas-grid-point); opacity: 0.3; }
+.ood-canvas-grid-line { stroke: var(--ood-canvas-grid-line); stroke-width: 0.5; opacity: 0.2; }
+.ood-canvas-grid-major-line { stroke: var(--ood-canvas-grid-line); stroke-width: 1; opacity: 0.4; }
+.ood-canvas-grid-pattern { background-image: radial-gradient(circle, var(--ood-canvas-grid-point) 1px, transparent 1px); background-size: 20px 20px; }
+.ood-canvas-grid-pattern-large { background-image: linear-gradient(var(--ood-canvas-grid-line) 1px, transparent 1px), linear-gradient(90deg, var(--ood-canvas-grid-line) 1px, transparent 1px); background-size: 50px 50px; }
+
+@media (max-width: 768px) { .ood-title-node { font-size: 1.3rem; } .oodfont, .oodcon { font-size: 1.1rem; } }
+@media (max-width: 480px) { .ood-ui-ctrl, .ood-ui-reset { font-size: 0.9rem; } .ood-title-node { font-size: 1.2rem; } .oodfont, .oodcon { font-size: 1rem; } }

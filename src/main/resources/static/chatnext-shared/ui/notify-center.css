@@ -1,0 +1,129 @@
+/**
+ * chatnext-shared/ui/notify-center.css — 通知中心通用样式（无业务语义）
+ *
+ * 与 notify-center.js 配套：铃铛按钮 .cnc-bell、未读角标 .cnc-badge、
+ * 面板 .cnc-panel（Portal 到 body，fixed 定位，由组件计算 left/top）。
+ *
+ * 主题：优先消费宿主 CSS 变量（--panel/--line/--text/--muted/--brand），
+ * 缺省回落到中性浅色值，因此深色/浅色宿主共用同一份样式。
+ *
+ * @since 1.0.0 (2026-11-17)
+ */
+
+.cnc-bell {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 30px;
+  height: 30px;
+  padding: 0;
+  border: 1px solid var(--line, var(--pri-border, #e5e7eb));
+  border-radius: 50%;
+  background: var(--panel, var(--card-bg, #fff));
+  color: var(--muted, #6b7280);
+  cursor: pointer;
+  line-height: 1;
+  flex: none;
+}
+.cnc-bell[hidden] { display: none; }
+.cnc-bell:hover,
+.cnc-bell.active { border-color: var(--brand, var(--pri, #2563eb)); color: var(--brand, var(--pri, #2563eb)); }
+.cnc-bell svg { display: block; }
+
+.cnc-badge {
+  position: absolute;
+  top: -4px;
+  right: -4px;
+  min-width: 14px;
+  height: 14px;
+  padding: 0 3px;
+  border-radius: 7px;
+  background: var(--err, #ef4444);
+  color: #fff;
+  font-size: 10px;
+  line-height: 14px;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+
+.cnc-panel {
+  position: fixed;
+  z-index: 3000;
+  display: none;
+  width: 320px;
+  padding: 6px;
+  overflow: auto;
+  background: var(--panel, var(--card-bg, #fff));
+  border: 1px solid var(--line, var(--pri-border, #e5e7eb));
+  border-radius: 10px;
+  box-shadow: 0 12px 32px rgba(0, 0, 0, .35);
+}
+.cnc-panel[data-open="1"] { display: block; }
+
+.cnc-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 6px 6px;
+  border-bottom: 1px solid var(--line, #f1f5f9);
+}
+.cnc-title { font-size: 13px; font-weight: 600; color: var(--text, #111827); }
+.cnc-readall {
+  margin-left: auto;
+  padding: 1px 8px;
+  font-size: 11px;
+  cursor: pointer;
+  border: 1px solid var(--line, var(--pri-border, #e5e7eb));
+  border-radius: 999px;
+  background: transparent;
+  color: var(--muted, #6b7280);
+}
+.cnc-readall:hover { color: var(--brand, var(--pri, #2563eb)); border-color: var(--brand, var(--pri, #2563eb)); }
+
+.cnc-empty { padding: 18px 8px; text-align: center; font-size: 12px; color: var(--muted, #9ca3af); }
+
+.cnc-list { display: flex; flex-direction: column; gap: 2px; }
+.cnc-item {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  width: 100%;
+  padding: 7px 6px;
+  border: 0;
+  border-left: 2px solid var(--brand, var(--pri, #2563eb));
+  border-radius: 6px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.cnc-item:hover { background: var(--panel2, #f8fafc); }
+.cnc-item.unread { background: color-mix(in srgb, var(--brand, #2563eb) 8%, transparent); }
+.cnc-dot {
+  flex: none;
+  width: 7px;
+  height: 7px;
+  margin-top: 5px;
+  border-radius: 50%;
+  background: var(--brand, var(--pri, #2563eb));
+}
+.cnc-item:not(.unread) .cnc-dot { background: var(--muted, #d1d5db); opacity: .5; }
+.cnc-body { min-width: 0; flex: 1; }
+.cnc-line { display: flex; align-items: baseline; gap: 6px; font-size: 12px; color: var(--text, #111827); }
+.cnc-tt { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cnc-time { flex: none; margin-left: auto; font-size: 10px; color: var(--muted, #9ca3af); font-variant-numeric: tabular-nums; }
+.cnc-text { display: block; margin-top: 2px; font-size: 11px; color: var(--muted, #6b7280); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cnc-count {
+  flex: none;
+  min-width: 16px;
+  padding: 0 4px;
+  margin-top: 1px;
+  border-radius: 999px;
+  background: var(--err, #ef4444);
+  color: #fff;
+  font-size: 10px;
+  line-height: 16px;
+  text-align: center;
+}

@@ -1,0 +1,50 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="utf-8"/>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+    <title>chatnext · 登录</title>
+    <style>
+        html, body { margin: 0; height: 100%; background: #0f1115; color: #e6e8ee;
+            font-family: system-ui, -apple-system, "Segoe UI", sans-serif; }
+        .wrap { height: 100%; display: flex; align-items: center; justify-content: center; }
+        .card { width: 360px; padding: 28px; border-radius: 14px; background: #161a22; border: 1px solid #2a3040; }
+        h1 { margin: 0 0 8px; font-size: 20px; }
+        p { margin: 0 0 18px; font-size: 13px; color: #9aa4b8; line-height: 1.6; }
+        input { width: 100%; box-sizing: border-box; padding: 10px 12px; border-radius: 8px;
+            border: 1px solid #2a3040; background: #0f1115; color: #e6e8ee; font-size: 14px; margin-bottom: 14px; }
+        button { width: 100%; padding: 10px 12px; border: 0; border-radius: 8px; cursor: pointer;
+            background: #6366f1; color: #fff; font-size: 14px; }
+        .err { color: #f87171; font-size: 12px; margin-top: 10px; display: none; }
+    </style>
+</head>
+<body>
+<div class="wrap">
+    <form class="card" id="form">
+        <h1>chatnext</h1>
+        <p>请输入本地访问令牌（服务端 CHATNEXT_TOKEN）。令牌只保存在本机浏览器。</p>
+        <input id="token" type="password" autocomplete="off" placeholder="访问令牌"/>
+        <button type="submit">登录</button>
+        <div class="err" id="err">令牌不能为空</div>
+    </form>
+</div>
+<script>
+    (function () {
+        var params = new URLSearchParams(window.location.search);
+        var target = params.get('redirect') || params.get('back') || '/';
+        var form = document.getElementById('form');
+        form.addEventListener('submit', function (e) {
+            e.preventDefault();
+            var value = document.getElementById('token').value.trim();
+            if (!value) { document.getElementById('err').style.display = 'block'; return; }
+            try {
+                window.localStorage.setItem('ooder.token', value);
+                document.cookie = 'access_token=' + encodeURIComponent(value)
+                    + '; path=/; max-age=2592000; SameSite=Lax';
+            } catch (err) { /* ignore */ }
+            window.location.replace(target);
+        });
+    })();
+</script>
+</body>
+</html>

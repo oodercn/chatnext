@@ -1,0 +1,577 @@
+/* ===== 右侧按需内容抽屉（2026-11-08 改造） ===== */
+/* 顶栏开关：**流内**元素（#cn-main-tb 第一个子项），不做 fixed，避免压住右上角固定按钮簇 */
+#chatnext-host .cn-ws-trigger {
+    position: static;
+    flex: 0 0 auto;
+    width: 30px;
+    height: 30px;
+    margin-right: 6px;
+    border-radius: 8px;
+    border: 1px solid var(--ood-border, #e5e7eb);
+    background: var(--ood-bg-secondary, #fff);
+    color: var(--ood-text-secondary, #6b7280);
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    transition: color .15s, border-color .15s, transform .15s;
+}
+#chatnext-host .cn-ws-trigger:hover,
+#chatnext-host .cn-ws-trigger:focus-visible {
+    color: var(--ood-primary, #2563eb);
+    border-color: var(--ood-primary, #2563eb);
+    outline: none;
+}
+/* ★ 2026-11-09：打开后**不再隐藏**入口 —— 同一按钮承担「展开 / 收起」。
+   此前 `display:none` 导致面板打开后按钮消失，无法再点它收起（只能用面板内 X）。 */
+#chatnext-host .cn-ws-trigger.active {
+    color: var(--ood-primary, #2563eb);
+    border-color: var(--ood-primary, #2563eb);
+    background: rgba(37, 99, 235, .08);
+}
+#chatnext-host .cn-ws-trigger.active i { transform: rotate(180deg); }
+/* ★ 2026-11-09：右侧内容抽屉头部不再用 margin-right:244px 硬让位。
+   chat 布局的抽屉是全高（top=0），头部与右上角全局快捷簇（y≈6-40）同排 →
+   整块下移到顶栏下方 44px，既避开图标又让页签拿到完整宽度。 */
+#chatnext-host .rad-chat-layout > .cn-ws {
+    margin-top: 44px;
+    height: calc(100% - 44px);
+}
+#chatnext-host .cn-ws-head-actions { margin-right: 0; }
+#chatnext-host .cn-ws-trigger:hover { transform: scale(1.06); }
+#chatnext-host .cn-ws-trigger:focus-visible { box-shadow: 0 0 0 2px rgba(37, 99, 235, .25); }
+/* 工作台顶栏：右上固定簇（用户/设置/待办/主题，fixed z-index:1001，约 240px 宽）与工具条同占右侧 →
+   工具条让出该宽度，否则开关被固定簇覆盖、真实鼠标点不到
+   （2026-11-08 通道 ft hit-test 实测，证据见
+   E:\gitee-ood\studio\docs\edu-uiue-20261107\右侧内容区改造审计与方案-20261108.md §10.2）。 */
+#chatnext-host .cn-bw-topbar #cn-main-tb { margin-right: 244px; }
+/* code-workbench：页面自带 `.cw-left`（absolute 全屏）+ `.cw-left-head`（0,0,1440,42）整块压在顶栏之上，
+   开关随之被覆盖。只把开关本身抬到页头之上（不抬整条顶栏，避免遮住页面自有标题）。 */
+#chatnext-host .cn-bw-topbar .cn-ws-trigger { position: relative; z-index: 62; }
+/* Agent 指标 chip：由 AgentView 独立占用，不触碰开关 */
+#chatnext-host .cn-agent-chip {
+    flex: 1;
+    min-width: 0;
+    font-size: 11px;
+    color: var(--ood-text-secondary, #6b7280);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+#chatnext-host .cn-ws-resizer {
+    width: 4px;
+    flex: 0 0 4px;
+    cursor: col-resize;
+    background: transparent;
+    transition: background .15s;
+}
+#chatnext-host .cn-ws-resizer:hover { background: var(--ood-primary, #2563eb); }
+
+#chatnext-host .cn-ws {
+    flex: 0 0 auto;
+    min-width: 320px;
+    max-width: 760px;
+    width: 480px;
+    height: 100%;
+    display: flex;
+    flex-direction: column;
+    border-left: 1px solid var(--ood-border, #e5e7eb);
+    background: var(--ood-bg-secondary, #fff);
+    overflow: hidden;
+    /* ★ 叠加层级：低于右上固定簇（1001）与浮层，绝不盖顶栏 */
+    position: relative;
+    z-index: 30;
+}
+
+/* [hidden] 必须胜过组件自身的 display:flex —— 否则「闭合」只是 aria 上的假闭合 */
+#chatnext-host .cn-ws[hidden],
+#chatnext-host .cn-ws-view[hidden],
+#chatnext-host .cn-ws-media[hidden],
+#chatnext-host .cn-ws-tabstrip[hidden],
+#chatnext-host .cn-ws-alert[hidden],
+#chatnext-host .cn-ws-file-card[hidden] {
+    display: none !important;
+}
+
+/* 抽屉头部：最近内容 / 控制台 / 闭合（与页签同排；按钮区不再挤占页签） */
+#chatnext-host .cn-ws-head {
+    position: relative;
+    flex: 0 0 auto;
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    min-height: 38px;
+    padding: 4px 6px;
+    border-bottom: 1px solid var(--ood-border, #e5e7eb);
+}
+#chatnext-host .cn-ws-head-actions {
+    flex: 0 0 auto;
+    display: flex;
+    align-items: center;
+    gap: 2px;
+    margin-left: auto;
+    padding-left: 4px;
+    border-left: 1px solid var(--ood-border, #e5e7eb);
+}
+#chatnext-host .cn-ws-icon-btn {
+    width: 28px;
+    height: 28px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    border: 1px solid transparent;
+    border-radius: 8px;
+    background: transparent;
+    color: var(--ood-text-secondary, #6b7280);
+    cursor: pointer;
+}
+#chatnext-host .cn-ws-icon-btn:hover,
+#chatnext-host .cn-ws-icon-btn:focus-visible {
+    color: var(--ood-primary, #2563eb);
+    border-color: var(--ood-primary, #2563eb);
+    background: rgba(37, 99, 235, .08);
+    outline: none;
+}
+
+/* 页签条：只在用户打开内容后存在（tabs=[] 时整条 DOM 被移除） */
+#chatnext-host .cn-ws-tabstrip {
+    flex: 1 1 auto;
+    min-width: 0;
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    overflow-x: auto;
+    overflow-y: hidden;
+    scrollbar-width: none;          /* Firefox：隐藏横向滚动条 */
+    -ms-overflow-style: none;       /* 旧 Edge/IE */
+    scroll-behavior: smooth;
+}
+#chatnext-host .cn-ws-tabstrip::-webkit-scrollbar { display: none; height: 0; }
+#chatnext-host .cn-ws-tab {
+    flex: 0 1 auto;
+    min-width: 64px;
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    height: 28px;
+    padding: 0 4px 0 10px;
+    border: 1px solid transparent;
+    border-radius: 8px;
+    color: var(--ood-text-secondary, #6b7280);
+    font-size: 12px;
+    cursor: pointer;
+    white-space: nowrap;
+    max-width: 180px;
+}
+#chatnext-host .cn-ws-tab:hover { background: rgba(37, 99, 235, .06); }
+#chatnext-host .cn-ws-tab.active {
+    color: var(--ood-primary, #2563eb);
+    border-color: var(--ood-primary, #2563eb);
+    background: rgba(37, 99, 235, .08);
+}
+#chatnext-host .cn-ws-tab:focus-visible {
+    outline: 2px solid rgba(37, 99, 235, .45);
+    outline-offset: 1px;
+}
+#chatnext-host .cn-ws-tab-title {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+#chatnext-host .cn-ws-tab-close {
+    width: 20px;
+    height: 20px;
+    flex: 0 0 20px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    border: 0;
+    border-radius: 6px;
+    background: transparent;
+    color: inherit;
+    cursor: pointer;
+    opacity: .7;
+}
+#chatnext-host .cn-ws-tab-close:hover,
+#chatnext-host .cn-ws-tab-close:focus-visible {
+    background: rgba(37, 99, 235, .14);
+    opacity: 1;
+    outline: none;
+}
+/* 达到上限：高亮页签条（提示用户「先关一个」，系统不代劳） */
+#chatnext-host .cn-ws-tabstrip.is-limit {
+    box-shadow: inset 0 0 0 2px var(--ood-warning, #d97706);
+    border-radius: 8px;
+}
+
+#chatnext-host .cn-ws-body {
+    flex: 1;
+    min-height: 0;
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+}
+/* 视图容器：同一时刻只显示一个；隐藏靠 [hidden]（见上） */
+#chatnext-host .cn-ws-view {
+    flex: 1;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+    position: relative;
+}
+#chatnext-host .cn-ws-doc {
+    flex: 1;
+    min-height: 0;
+    overflow: auto;
+}
+#chatnext-host .cn-ws-media,
+#chatnext-host .cn-ws-app-frame {
+    flex: 1;
+    width: 100%;
+    border: 0;
+    background: #fff;
+    min-height: 0;
+}
+#chatnext-host .cn-ws-doc-img { object-fit: contain; }
+/* 不可内嵌时的文件卡片（下载 / 新窗口） */
+#chatnext-host .cn-ws-file-card {
+    flex: 1;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    padding: 24px 16px;
+    text-align: center;
+    color: var(--ood-text-secondary, #6b7280);
+}
+#chatnext-host .cn-ws-file-card > i { font-size: 32px; opacity: .5; }
+#chatnext-host .cn-ws-file-name { font-size: 13px; color: var(--ood-text, #111827); word-break: break-all; }
+#chatnext-host .cn-ws-file-hint { font-size: 12px; }
+#chatnext-host .cn-ws-file-actions { display: flex; gap: 8px; margin-top: 4px; }
+#chatnext-host .cn-ws-apps {
+    flex: 0 0 auto;
+    max-height: 42%;
+    overflow: auto;
+    padding: 8px;
+    border-bottom: 1px solid var(--ood-border, #e5e7eb);
+}
+#chatnext-host .cn-ws-apps-head {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 2px 4px 8px;
+}
+#chatnext-host .cn-ws-apps-title { font-size: 13px; font-weight: 600; }
+#chatnext-host .cn-ws-apps-meta {
+    flex: 1;
+    font-size: 11px;
+    color: var(--ood-text-secondary, #6b7280);
+}
+#chatnext-host .cn-ws-mini-btn {
+    height: 24px;
+    padding: 0 8px;
+    font-size: 11px;
+    border: 1px solid var(--ood-border, #e5e7eb);
+    border-radius: 6px;
+    background: var(--ood-bg-secondary, #fff);
+    color: var(--ood-text-secondary, #6b7280);
+    cursor: pointer;
+}
+#chatnext-host .cn-ws-app-item {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 8px 10px;
+    border-radius: 8px;
+    cursor: pointer;
+    font-size: 13px;
+}
+#chatnext-host .cn-ws-app-item:hover { background: rgba(37, 99, 235, .08); }
+#chatnext-host .cn-ws-app-item.child { font-size: 12px; }
+#chatnext-host .cn-ws-app-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#chatnext-host .cn-ws-app-badge {
+    font-size: 10px;
+    color: var(--ood-text-secondary, #6b7280);
+    border: 1px solid var(--ood-border, #e5e7eb);
+    border-radius: 999px;
+    padding: 1px 6px;
+    max-width: 45%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+#chatnext-host .cn-ws-skill-card {
+    padding: 8px 10px;
+    border: 1px solid var(--ood-border, #e5e7eb);
+    border-radius: 8px;
+    margin-bottom: 6px;
+    cursor: pointer;
+}
+#chatnext-host .cn-ws-skill-card:hover { border-color: var(--ood-primary, #2563eb); }
+#chatnext-host .cn-ws-skill-name { font-size: 13px; font-weight: 600; }
+#chatnext-host .cn-ws-skill-meta { font-size: 11px; color: var(--ood-text-secondary, #6b7280); margin-top: 2px; }
+#chatnext-host .cn-ws-empty {
+    padding: 24px 12px;
+    text-align: center;
+    font-size: 12px;
+    color: var(--ood-text-secondary, #6b7280);
+}
+/* 失败/上限提示条：与内容同列，不遮挡内容（非浮层） */
+#chatnext-host .cn-ws-alert {
+    flex: 0 0 auto;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    padding: 6px 10px;
+    font-size: 12px;
+    line-height: 1.4;
+    color: var(--ood-danger, #dc2626);
+    background: rgba(220, 38, 38, .06);
+    border-bottom: 1px solid rgba(220, 38, 38, .18);
+}
+#chatnext-host .cn-ws-alert > i { flex: 0 0 auto; }
+#chatnext-host .cn-ws-alert > span:nth-child(2) { flex: 1; min-width: 0; }
+#chatnext-host .cn-ws-alert-actions { flex: 0 0 auto; display: flex; gap: 4px; }
+
+/* 「最近内容」下拉：贴着头部展开，点击外部收起 */
+#chatnext-host .cn-ws-menu {
+    position: absolute;
+    top: 100%;
+    right: 8px;
+    z-index: 5;
+    min-width: 132px;
+    padding: 4px;
+    border: 1px solid var(--ood-border, #e5e7eb);
+    border-radius: 8px;
+    background: var(--ood-bg-secondary, #fff);
+    box-shadow: 0 8px 24px rgba(0, 0, 0, .12);
+}
+#chatnext-host .cn-ws-menu-item {
+    display: block;
+    width: 100%;
+    padding: 6px 10px;
+    border: 0;
+    border-radius: 6px;
+    background: transparent;
+    color: var(--ood-text, #111827);
+    font-size: 12px;
+    text-align: left;
+    cursor: pointer;
+}
+#chatnext-host .cn-ws-menu-item:hover,
+#chatnext-host .cn-ws-menu-item:focus-visible {
+    background: rgba(37, 99, 235, .08);
+    color: var(--ood-primary, #2563eb);
+    outline: none;
+}
+
+/* 产出物 / 运行数据的列表头 */
+#chatnext-host .cn-ws-list-head {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 2px 4px 8px;
+    font-size: 12px;
+    color: var(--ood-text-secondary, #6b7280);
+}
+#chatnext-host .cn-ws-list-head > span { flex: 1; }
+
+/* 运行数据口径提示：固定显示，不允许被当成业务数据 */
+#chatnext-host .cn-ws-notice {
+    padding: 6px 8px;
+    margin-bottom: 8px;
+    border-radius: 6px;
+    background: rgba(217, 119, 6, .10);
+    color: var(--ood-warning, #d97706);
+    font-size: 11px;
+    line-height: 1.4;
+}
+#chatnext-host .cn-ws-runtime,
+#chatnext-host .cn-ws-console {
+    flex: 1;
+    min-height: 0;
+    overflow: auto;
+    padding: 10px;
+    font-size: 12px;
+    color: var(--ood-text, #111827);
+}
+#chatnext-host .cn-ws-app-hint {
+    flex: 0 0 auto;
+    font-size: 11px;
+    color: var(--ood-warning, #d97706);
+}
+
+/* 页签过多时横向滚动，不挤压主承载窗体 */
+#chatnext-host .cn-ws-list {
+    flex: 1;
+    min-height: 0;
+    overflow: auto;
+    padding: 8px;
+}
+#chatnext-host .cn-ws-embed {
+    flex: 1;
+    min-height: 0;
+    overflow: auto;
+    position: relative;
+}
+#chatnext-host .cn-ws-card {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 8px 10px;
+    border: 1px solid var(--ood-border, #e5e7eb);
+    border-radius: 8px;
+    margin-bottom: 6px;
+    font-size: 12px;
+}
+#chatnext-host .cn-ws-card-main { flex: 1; min-width: 0; }
+#chatnext-host .cn-ws-card-name {
+    display: block;
+    color: var(--ood-text, #111827);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+#chatnext-host .cn-ws-card-meta {
+    display: block;
+    margin-top: 2px;
+    font-size: 11px;
+    color: var(--ood-text-secondary, #6b7280);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+#chatnext-host .cn-ws-card-actions { display: flex; gap: 4px; flex: 0 0 auto; }
+#chatnext-host .cn-ws-mini-btn {
+    height: 24px;
+    padding: 0 8px;
+    font-size: 11px;
+    border: 1px solid var(--ood-border, #e5e7eb);
+    border-radius: 6px;
+    background: var(--ood-bg-secondary, #fff);
+    color: var(--ood-text-secondary, #6b7280);
+    cursor: pointer;
+}
+#chatnext-host .cn-ws-mini-btn:hover,
+#chatnext-host .cn-ws-mini-btn:focus-visible {
+    color: var(--ood-primary, #2563eb);
+    border-color: var(--ood-primary, #2563eb);
+    outline: none;
+}
+#chatnext-host .cn-ws-monitor,
+#chatnext-host .cn-ws-detail {
+    flex: 1;
+    min-height: 0;
+    overflow: auto;
+    padding: 10px;
+    font-size: 12px;
+    color: var(--ood-text, #111827);
+}
+#chatnext-host .cn-ws-metrics {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+    margin-bottom: 10px;
+}
+#chatnext-host .cn-ws-metric {
+    border: 1px solid var(--ood-border, #e5e7eb);
+    border-radius: 8px;
+    padding: 8px 10px;
+    min-width: 0;
+}
+#chatnext-host .cn-ws-metric-label {
+    display: block;
+    font-size: 11px;
+    color: var(--ood-text-secondary, #6b7280);
+}
+#chatnext-host .cn-ws-metric-value {
+    display: block;
+    margin-top: 2px;
+    font-size: 15px;
+    font-weight: 600;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+#chatnext-host .cn-ws-section-title {
+    margin: 12px 0 6px;
+    font-size: 11px;
+    font-weight: 600;
+    color: var(--ood-text-secondary, #6b7280);
+    letter-spacing: .04em;
+}
+#chatnext-host .cn-ws-kv {
+    display: grid;
+    grid-template-columns: 96px minmax(0, 1fr);
+    gap: 4px 8px;
+    font-size: 12px;
+}
+#chatnext-host .cn-ws-kv dt { color: var(--ood-text-secondary, #6b7280); }
+#chatnext-host .cn-ws-kv dd { margin: 0; word-break: break-all; }
+#chatnext-host .cn-ws-steps { margin: 0; padding: 0; list-style: none; }
+#chatnext-host .cn-ws-steps li {
+    display: flex;
+    gap: 6px;
+    padding: 4px 0;
+    border-bottom: 1px dashed var(--ood-border, #e5e7eb);
+    font-size: 12px;
+}
+#chatnext-host .cn-ws-steps li:last-child { border-bottom: 0; }
+#chatnext-host .cn-ws-step-idx {
+    flex: 0 0 18px;
+    color: var(--ood-text-secondary, #6b7280);
+    font-variant-numeric: tabular-nums;
+}
+#chatnext-host .cn-ws-step-text { flex: 1; min-width: 0; word-break: break-word; }
+
+/* 内嵌配置面板：清除浮层的 fixed/尺寸，改为右栏内正常流 */
+#chatnext-host .cn-ws-embed .cn-config-panel {
+    position: static !important;
+    inset: auto !important;
+    width: 100% !important;
+    max-width: none !important;
+    height: 100% !important;
+    max-height: none !important;
+    border: 0 !important;
+    border-radius: 0 !important;
+    box-shadow: none !important;
+    background: transparent !important;
+    transform: none !important;
+    overflow: auto !important;
+}
+
+@media (max-width: 1100px) {
+    /* 窄屏：抽屉改为覆盖「消息区」的一层 —— 不盖顶栏、不盖输入区（上下边界由 JS 写入变量） */
+    #chatnext-host .rad-chat-layout { position: relative; }
+    #chatnext-host .cn-ws {
+        position: absolute;
+        left: auto;
+        right: 0;
+        top: var(--cn-ws-top, 44px);
+        bottom: var(--cn-ws-bottom, 0);
+        height: auto;
+        width: min(92vw, 480px) !important;
+        min-width: 0;
+        max-width: none;
+        z-index: 30;
+        box-shadow: -8px 0 24px rgba(0, 0, 0, .18);
+    }
+    /* 覆盖态不允许拖拽（拖拽只对三列并排有意义） */
+    #chatnext-host .cn-ws-resizer { display: none !important; }
+}
+
+@media (max-width: 640px) {
+    /* 390 宽：抽屉占满消息区宽度，头部保持可见 */
+    #chatnext-host .cn-ws {
+        width: 100vw !important;
+        left: auto;
+        right: 0;
+        box-shadow: none;
+    }
+    #chatnext-host .cn-ws-tab { max-width: 140px; }
+}
+

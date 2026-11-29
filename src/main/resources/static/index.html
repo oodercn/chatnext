@@ -1,123 +1,231 @@
 <!DOCTYPE html>
 <html lang="zh-CN">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta charset="utf-8"/>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
     <title>chatnext · 对话工作台</title>
-    <link rel="icon" href="data:,">
-    <link rel="stylesheet" href="/styles.css">
+    <link rel="icon" href="data:,"/>
+
+    <!-- ===== 主题 / 基础样式 ===== -->
+    <link rel="stylesheet" type="text/css" href="/css/default.css"/>
+    <link rel="stylesheet" type="text/css" href="/ood/iconfont/iconfont.css"/>
+    <link rel="stylesheet" type="text/css" href="/ood/css/theme-vars.css"/>
+    <link rel="stylesheet" type="text/css" href="/ood/css/ood-base.css"/>
+    <link rel="stylesheet" type="text/css" href="/ood/appearance/dark/theme.css"/>
+    <link rel="stylesheet" type="text/css" href="/css/remixicon/remixicon.css"/>
+    <link rel="stylesheet" type="text/css" href="/RAD/css/NlpChatInline.css"/>
+
+    <!-- ===== chatnext 内核样式 ===== -->
+    <link rel="stylesheet" type="text/css" href="/shared/chatnext-base/chatnext.css"/>
+    <link rel="stylesheet" type="text/css" href="/shared/chatnext-base/chatnext-workspace.css"/>
+
+    <style>
+        html, body { margin: 0; padding: 0; height: 100%; overflow: hidden; }
+        #chatnext-root { height: 100vh; }
+        #loading {
+            display: flex; justify-content: center; align-items: center;
+            height: 100vh; width: 100vw; background: #0f1115;
+            position: fixed; top: 0; left: 0; z-index: 9999;
+            transition: opacity .4s ease-out;
+        }
+        .loading-container { display: flex; flex-direction: column; align-items: center; gap: 16px; }
+        .loading-logo { font-size: 36px; font-weight: 700; color: #6366f1; letter-spacing: 2px; }
+        .loading-spinner {
+            width: 32px; height: 32px; border: 3px solid #1f2430; border-top-color: #6366f1;
+            border-radius: 50%; animation: cn-spin .8s linear infinite;
+        }
+        @keyframes cn-spin { to { transform: rotate(360deg); } }
+        .loading-status { font-size: 14px; color: #9aa4b8; }
+
+        #token-gate {
+            display: none; position: fixed; inset: 0; z-index: 10000;
+            background: #0f1115; color: #e6e8ee; align-items: center; justify-content: center;
+            font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+        }
+        #token-gate.show { display: flex; }
+        .gate-card { width: 360px; padding: 28px; border-radius: 14px; background: #161a22; border: 1px solid #2a3040; }
+        .gate-card h1 { margin: 0 0 8px; font-size: 20px; }
+        .gate-card p { margin: 0 0 18px; font-size: 13px; color: #9aa4b8; line-height: 1.6; }
+        .gate-card input {
+            width: 100%; box-sizing: border-box; padding: 10px 12px; border-radius: 8px;
+            border: 1px solid #2a3040; background: #0f1115; color: #e6e8ee; font-size: 14px; margin-bottom: 14px;
+        }
+        .gate-card button {
+            width: 100%; padding: 10px 12px; border: 0; border-radius: 8px; cursor: pointer;
+            background: #6366f1; color: #fff; font-size: 14px;
+        }
+        .gate-card .err { color: #f87171; font-size: 12px; margin-top: 10px; display: none; }
+        #fa-errbar { display: none; position: fixed; left: 0; right: 0; bottom: 0; z-index: 10001;
+            background: #7f1d1d; color: #fee2e2; font: 12px/1.6 monospace; padding: 6px 10px; max-height: 30vh; overflow: auto; }
+        #fa-errbar.show { display: block; }
+        #chatnext-root .rad-chat-input-block { padding-bottom: 16px; }
+        #chatnext-root .cn-convo-tabs { flex-wrap: wrap; overflow-x: visible; }
+    </style>
+
+    <script>
+        /* 固定令牌引导：?token=xxx → localStorage ooder.token + access_token cookie（Boot.js 的登录门口径） */
+        (function () {
+            try {
+                var params = new URLSearchParams(window.location.search);
+                var t = params.get('token') || '';
+                if (t) {
+                    window.localStorage.setItem('ooder.token', t);
+                    document.cookie = 'access_token=' + encodeURIComponent(t) + '; path=/; max-age=2592000; SameSite=Lax';
+                }
+                var has = !!window.localStorage.getItem('ooder.token')
+                    || /(?:^|;\s*)access_token=([^;]+)/.test(document.cookie);
+                window.__CHATNEXT_HAS_TOKEN = has;
+                if (!has) { window.CHATNEXT_BOOT_MANUAL = true; }
+            } catch (e) {
+                window.__CHATNEXT_HAS_TOKEN = false;
+                window.CHATNEXT_BOOT_MANUAL = true;
+            }
+        })();
+    </script>
+
+    <script src="/console/js/project-context.js"></script>
+    <script src="/ood/js/theme-boot.js"></script>
+    <script src="/RAD/RadMarkdownRenderer.js"></script>
+    <script src="/RAD/RadThemeToggle.js"></script>
 </head>
-<body>
-<div class="app">
-    <aside class="sidebar">
-        <div class="brand">
-            <span class="brand-mark"></span>
-            <span class="brand-name">chatnext</span>
-            <span class="version">5.0.0</span>
-        </div>
-        <button id="newChatBtn" class="btn primary block">新建对话</button>
-        <div class="sidebar-label">会话</div>
-        <div id="conversationList" class="conversation-list"></div>
-        <div class="sidebar-footer">
-            <button id="settingsBtn" class="btn ghost block">LLM 设置</button>
-        </div>
-    </aside>
+<body spellcheck="false">
 
-    <main class="main">
-        <header class="topbar">
-            <div class="field inline">
-                <label for="agentSelect">智能体</label>
-                <select id="agentSelect"></select>
-            </div>
-            <div class="model-badge" id="modelBadge">未配置模型</div>
-            <button id="settingsBtnTop" class="btn ghost">设置</button>
-        </header>
-
-        <section id="messages" class="messages">
-            <div id="welcome" class="welcome">
-                <div class="welcome-mark"></div>
-                <h1>对话即工作台</h1>
-                <p>输入问题，或直接让助手调用工具。每次思考、每个工具调用都会出现在右侧任务面板。</p>
-                <div class="welcome-cards">
-                    <button class="card" data-prompt="现在几点了？请调用工具获取当前时间。">现在几点？</button>
-                    <button class="card" data-prompt="读取 workspace 目录下的 README.md 并总结。">读取文件</button>
-                    <button class="card" data-prompt="用 http.fetch 获取 https://example.com 并告诉我页面标题。">抓取网页</button>
-                </div>
-            </div>
-        </section>
-
-        <footer class="composer">
-            <div id="mentionMenu" class="mention-menu hidden"></div>
-            <textarea id="input" rows="1" placeholder="输入消息，@ 选择智能体，Enter 发送，Shift+Enter 换行"></textarea>
-            <button id="sendBtn" class="btn primary">发送</button>
-        </footer>
-    </main>
-
-    <aside class="inspector">
-        <div class="inspector-head">
-            <h2>任务</h2>
-            <span id="streamStatus" class="status idle">空闲</span>
-        </div>
-        <div id="taskList" class="task-list">
-            <div class="empty">本轮还没有任务事件</div>
-        </div>
-        <div class="inspector-head">
-            <h2>工具</h2>
-        </div>
-        <div id="toolList" class="tool-list"></div>
-    </aside>
-</div>
-
-<div id="settingsModal" class="modal hidden">
-    <div class="modal-card">
-        <div class="modal-head">
-            <h2>LLM 设置</h2>
-            <button class="btn ghost icon" data-close="settingsModal" aria-label="关闭">×</button>
-        </div>
-        <div class="form-grid">
-            <label>访问令牌
-                <input id="cfgToken" type="password" autocomplete="off" placeholder="CHATNEXT_TOKEN">
-            </label>
-            <label>供应商
-                <select id="cfgProvider">
-                    <option value="ollama">内置 Ollama</option>
-                    <option value="openai">外接 OpenAI 兼容</option>
-                </select>
-            </label>
-            <label>Base URL
-                <input id="cfgBaseUrl" type="text" placeholder="http://localhost:11434/v1">
-            </label>
-            <label>模型
-                <input id="cfgModel" type="text" placeholder="qwen2.5:7b">
-            </label>
-            <label>API Key
-                <input id="cfgApiKey" type="password" autocomplete="off" placeholder="留空表示不修改">
-            </label>
-            <label>Temperature
-                <input id="cfgTemperature" type="number" step="0.1" min="0" max="2" value="0.2">
-            </label>
-        </div>
-        <div id="cfgStatus" class="form-status"></div>
-        <div class="modal-actions">
-            <button id="testLlmBtn" class="btn ghost">测试连接</button>
-            <button id="saveLlmBtn" class="btn primary">保存</button>
-        </div>
+<div id="loading">
+    <div class="loading-container">
+        <div class="loading-logo">OODER</div>
+        <div class="loading-spinner"></div>
+        <div class="loading-status">正在准备对话…</div>
     </div>
 </div>
 
-<div id="tokenModal" class="modal hidden">
-    <div class="modal-card small">
-        <div class="modal-head">
-            <h2>输入访问令牌</h2>
-        </div>
-        <p class="hint">令牌来自服务端环境变量 <code>CHATNEXT_TOKEN</code>，只保存在本机浏览器。</p>
-        <input id="tokenInput" type="password" autocomplete="off" placeholder="dev-token">
-        <div class="modal-actions">
-            <button id="saveTokenBtn" class="btn primary">进入</button>
-        </div>
-    </div>
+<div id="fa-errbar"></div>
+
+<div id="token-gate">
+    <form class="gate-card" id="tokenForm">
+        <h1>chatnext</h1>
+        <p>请输入本地访问令牌（服务端 CHATNEXT_TOKEN）。令牌只保存在本机浏览器。</p>
+        <input id="tokenInput" type="password" autocomplete="off" placeholder="访问令牌"/>
+        <button type="submit">进入对话</button>
+        <div class="err" id="tokenErr">令牌不能为空</div>
+    </form>
 </div>
 
-<script src="/app.js"></script>
+<!-- ===== chatnext core ===== -->
+<script src="/shared/chatnext-base/core/EventTypes.js"></script>
+<script src="/shared/chatnext-base/core/Contract.js"></script>
+<script src="/shared/chatnext-base/core/Bus.js"></script>
+<script src="/shared/chatnext-base/core/Copy.js"></script>
+<script src="/shared/chatnext-base/core/Transport.js"></script>
+<script src="/shared/chatnext-base/core/EventStore.js"></script>
+<script src="/shared/chatnext-base/core/EventTreeResolver.js"></script>
+<script src="/shared/chatnext-base/core/StreamChannel.js"></script>
+<script src="/shared/chatnext-base/core/HumanStore.js"></script>
+<script src="/shared/chatnext-base/core/WorkbenchStream.js"></script>
+<script src="/shared/chatnext-base/core/ConvoStream.js"></script>
+<script src="/shared/chatnext-base/core/PluginResolver.js"></script>
+
+<!-- ===== domain ===== -->
+<script src="/shared/chatnext-base/domains/ConnDomain.js"></script>
+<script src="/shared/chatnext-base/domains/StreamDomain.js"></script>
+<script src="/shared/chatnext-base/domains/ToolDomain.js"></script>
+<script src="/shared/chatnext-base/domains/FlowDomain.js"></script>
+<script src="/shared/chatnext-base/domains/PhaseDomain.js"></script>
+<script src="/shared/chatnext-base/domains/HumanDomain.js"></script>
+<script src="/shared/chatnext-base/domains/AgentDomain.js"></script>
+<script src="/shared/chatnext-base/domains/CollabDomain.js"></script>
+<script src="/shared/chatnext-base/domains/SkillDomain.js"></script>
+<script src="/shared/chatnext-base/domains/DocCtxDomain.js"></script>
+<script src="/shared/chatnext-base/domains/WorkbenchDomain.js"></script>
+
+<!-- ===== UI ===== -->
+<script src="/shared/chatnext-base/ui/Shell.js"></script>
+<script src="/shared/chatnext-base/ui/Welcome.js"></script>
+<script src="/shared/chatnext-base/ui/MessageList.js"></script>
+<script src="/shared/chatnext-base/plugins/finance/CompanyPicker.js"></script>
+<script src="/shared/chatnext-base/ui/UserMenu.js"></script>
+<script src="/shared/chatnext-base/ui/NotifyCenter.js"></script>
+<script src="/shared/chatnext-base/ui/SettingsPanel.js"></script>
+<script src="/shared/chatnext-base/plugins/finance/ConfigPanel.js"></script>
+<script src="/shared/chatnext-base/ui/ConvoList.js"></script>
+<script src="/shared/chatnext-base/ui/TaskPanel.js"></script>
+<script src="/shared/chatnext-base/ui/TimelineTree.js"></script>
+<script src="/shared/chatnext-base/ui/ConfirmBar.js"></script>
+<script src="/shared/chatnext-base/ui/ArtifactBar.js"></script>
+<script src="/chatnext-shared/composer/mention.js"></script>
+<script src="/shared/chatnext-base/ui/Composer.js"></script>
+<script src="/shared/chatnext-base/ui/CollabView.js"></script>
+<script src="/shared/chatnext-base/ui/Panels.js"></script>
+<script src="/shared/chatnext-base/ui/KbPanel.js"></script>
+<script src="/shared/chatnext-base/ui/WorkspacePanel.js"></script>
+<script src="/shared/chatnext-base/ui/AttachmentBar.js"></script>
+<script src="/shared/chatnext-base/ui/WorkbenchPanel.js"></script>
+<script src="/shared/chatnext-base/ui/ModelPicker.js"></script>
+<script src="/shared/chatnext-base/ui/ScenePicker.js"></script>
+<script src="/shared/chatnext-base/ui/MemberPicker.js"></script>
+<script src="/shared/chatnext-base/ui/CheckpointPanel.js"></script>
+<script src="/shared/chatnext-base/ui/SvgViewer.js"></script>
+<script src="/plugins/echarts/echarts.min.js"></script>
+<script src="/shared/chatnext-base/ui/DynamicGraphics.js"></script>
+<script src="/shared/chatnext-base/ui/DesignerCard.js"></script>
+<script src="/shared/chatnext-base/ui/PropertySuggestCard.js"></script>
+
+<!-- ===== 插件 ===== -->
+<script src="/shared/chatnext-base/plugins/bpm/BpmContextAdapter.js"></script>
+<script src="/shared/chatnext-base/plugins/flow/FlowSnapshot.js"></script>
+<script src="/shared/chatnext-base/plugins/bpm/DesignerCardPlugin.js"></script>
+<script src="/shared/chatnext-base/plugins/bpm/PropertyCardPlugin.js"></script>
+<script src="/shared/chatnext-base/plugins/bpm/BpmViewAction.js"></script>
+<script src="/shared/chatnext-base/plugins/bpm/BpmHumanOps.js"></script>
+<script src="/shared/chatnext-base/plugins/views/DynamicGraphicsPlugin.js"></script>
+
+<!-- ===== 域配置 / profile（须在 App.js 之前） ===== -->
+<script src="/RAD/chatnext/domains.js"></script>
+<script src="/RAD/chatnext/profiles/chat-agent.js"></script>
+
+<!-- ===== 装配 + 引导 ===== -->
+<script src="/shared/chatnext-base/App.js"></script>
+<script src="/shared/chatnext-base/Boot.js"></script>
+
+<script>
+    (function () {
+        function showGate() {
+            var loading = document.getElementById('loading');
+            if (loading) { loading.style.display = 'none'; }
+            document.getElementById('token-gate').className = 'show';
+            var input = document.getElementById('tokenInput');
+            if (input) { input.focus(); }
+        }
+        function hideGate() {
+            document.getElementById('token-gate').className = '';
+        }
+        var form = document.getElementById('tokenForm');
+        if (form) {
+            form.addEventListener('submit', function (e) {
+                e.preventDefault();
+                var input = document.getElementById('tokenInput');
+                var value = input ? input.value.trim() : '';
+                if (!value) {
+                    document.getElementById('tokenErr').style.display = 'block';
+                    return;
+                }
+                try {
+                    window.localStorage.setItem('ooder.token', value);
+                    document.cookie = 'access_token=' + encodeURIComponent(value)
+                        + '; path=/; max-age=2592000; SameSite=Lax';
+                } catch (err) { /* ignore */ }
+                window.location.reload();
+            });
+        }
+        if (window.__CHATNEXT_HAS_TOKEN) {
+            hideGate();
+        } else {
+            showGate();
+        }
+        window.addEventListener('error', function () {
+            if (window.__CHATNEXT_HAS_TOKEN) { return; }
+            showGate();
+        });
+    })();
+</script>
 </body>
 </html>

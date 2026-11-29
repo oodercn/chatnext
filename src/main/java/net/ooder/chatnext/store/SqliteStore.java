@@ -218,6 +218,25 @@ public class SqliteStore {
         return result;
     }
 
+    public synchronized void deleteConversation(String id) {
+        try (Connection connection = connect()) {
+            try (PreparedStatement ps = connection.prepareStatement("DELETE FROM message WHERE conversation_id=?")) {
+                ps.setString(1, id);
+                ps.executeUpdate();
+            }
+            try (PreparedStatement ps = connection.prepareStatement("DELETE FROM event WHERE conversation_id=?")) {
+                ps.setString(1, id);
+                ps.executeUpdate();
+            }
+            try (PreparedStatement ps = connection.prepareStatement("DELETE FROM conversation WHERE id=?")) {
+                ps.setString(1, id);
+                ps.executeUpdate();
+            }
+        } catch (SQLException e) {
+            throw new IllegalStateException("delete conversation failed", e);
+        }
+    }
+
     @PreDestroy
     public void close() {
         // Connections are short-lived; nothing to close.

@@ -63,7 +63,22 @@ public class TokenFilter extends OncePerRequestFilter {
             return authorization.substring(7).trim();
         }
         String query = request.getParameter("token");
-        return query == null ? "" : query.trim();
+        if (query != null && !query.isBlank()) {
+            return query.trim();
+        }
+        // The full chatnext UI bootstraps with localStorage/cookie "access_token".
+        String accessToken = request.getParameter("access_token");
+        if (accessToken != null && !accessToken.isBlank()) {
+            return accessToken.trim();
+        }
+        if (request.getCookies() != null) {
+            for (jakarta.servlet.http.Cookie cookie : request.getCookies()) {
+                if ("access_token".equals(cookie.getName()) && cookie.getValue() != null) {
+                    return java.net.URLDecoder.decode(cookie.getValue(), StandardCharsets.UTF_8);
+                }
+            }
+        }
+        return "";
     }
 
     private boolean constantTimeEquals(String expected, String supplied) {

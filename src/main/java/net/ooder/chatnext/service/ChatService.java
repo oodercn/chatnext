@@ -276,7 +276,8 @@ public class ChatService {
     }
 
     private String systemPrompt(String agentId) {
-        return SYSTEM_PROMPTS.getOrDefault(agentId, SYSTEM_PROMPTS.get("general"));
+        String key = (agentId == null || agentId.isBlank()) ? "general" : agentId;
+        return SYSTEM_PROMPTS.getOrDefault(key, SYSTEM_PROMPTS.get("general"));
     }
 
     private String titleOf(String text) {

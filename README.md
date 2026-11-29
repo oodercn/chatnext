@@ -15,6 +15,15 @@
 
 不在 MVP：RBAC、审计、多租户、业务域工具、设计器、集群。RBAC 与审计在 M4 以 MIT 开源。
 
+## 界面
+
+- `/`：完整 chatnext 工作台（会话侧栏、消息流、任务时间线、`@` 智能体、模型选择、LLM 设置）。
+- `/lite.html`：精简对话页，保留最小闭环演示。
+
+首次打开可用 URL 注入令牌：`http://localhost:8080/?token=dev-token`；令牌保存在浏览器 localStorage 与 `access_token` Cookie。
+
+完整前端调用 `/api/studio/chat/**`，仓库内的 `StudioCompatController` 只实现会话、消息、模型、智能体与 SSE 主链路；BPM、知识库、附件、协作等业务面板返回空数据（mock），不影响基础对话。
+
 ## 快速开始
 
 要求：JDK 25、Maven 3.9+。
@@ -89,6 +98,8 @@ docker compose up --build
 
 SSE 事件见 [contracts/events.contract.json](contracts/events.contract.json) 与 [docs/SSE.md](docs/SSE.md)。
 
+`/api/studio/chat/**` 是完整前端的兼容层：`stream`、`conversations`、`models`、`a2a/agents` 使用真实数据；BPM、知识库、附件、协作等返回 mock 空数据。
+
 ## 工具安全
 
 - `http.fetch` 只允许 http/https，拒绝回环、私网、链路本地地址，不跟随重定向。
@@ -98,6 +109,7 @@ SSE 事件见 [contracts/events.contract.json](contracts/events.contract.json) �
 ## 安全说明
 
 - 固定令牌只适用于本地单用户 MVP，不是多用户鉴权方案。
+- 令牌支持 `X-ChatNext-Token`、`Authorization: Bearer`、`?token=`，以及完整前端的 `access_token` Cookie/查询参数。
 - LLM apiKey 按产品决策以明文保存在本地配置文件，请限制文件权限。
 - 不要把服务直接暴露到公网。
 
