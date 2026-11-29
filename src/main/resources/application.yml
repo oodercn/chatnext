@@ -1,11 +1,17 @@
 server:
   port: ${PORT:8080}
+  # 完整前端会把 contextAttachments 放在查询串里，需放宽请求头上限
+  max-http-request-header-size: 262144
   compression:
     enabled: true
 
 spring:
   application:
     name: chatnext
+  servlet:
+    multipart:
+      max-file-size: 10MB
+      max-request-size: 12MB
   autoconfigure:
     # 直接使用 llm-sdk 的 OpenAiCompatibleDriver，不需要平台的 UnifiedLlm 自动配置
     exclude:

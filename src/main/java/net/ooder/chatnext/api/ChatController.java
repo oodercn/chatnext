@@ -33,16 +33,19 @@ public class ChatController {
     private final LlmSettingsStore settingsStore;
     private final StreamRegistry streams;
     private final net.ooder.chatnext.service.LlmModelService modelService;
+    private final net.ooder.chatnext.service.AttachmentService attachments;
 
     public ChatController(ChatService chatService, SqliteStore store, ToolRegistry tools,
                           LlmSettingsStore settingsStore, StreamRegistry streams,
-                          net.ooder.chatnext.service.LlmModelService modelService) {
+                          net.ooder.chatnext.service.LlmModelService modelService,
+                          net.ooder.chatnext.service.AttachmentService attachments) {
         this.chatService = chatService;
         this.store = store;
         this.tools = tools;
         this.settingsStore = settingsStore;
         this.streams = streams;
         this.modelService = modelService;
+        this.attachments = attachments;
     }
 
     @PostMapping("/conversations")
@@ -110,7 +113,9 @@ public class ChatController {
     @PostMapping(value = "/stream", consumes = MediaType.APPLICATION_JSON_VALUE,
             produces = MediaType.TEXT_EVENT_STREAM_VALUE)
     public SseEmitter streamPost(@RequestBody SendMessageRequest request) {
-        return chatService.stream(request.conversationId(), request.message(), request.agentId());
+        List<String> attachmentIds = request.attachmentIds() == null ? List.of() : request.attachmentIds();
+        return chatService.stream(request.conversationId(), request.message(), request.agentId(),
+                attachments.contexts(attachmentIds));
     }
 
     @PostMapping("/stop")
@@ -133,7 +138,8 @@ public class ChatController {
     public record CreateConversationRequest(String title) {
     }
 
-    public record SendMessageRequest(String conversationId, String message, String agentId) {
+    public record SendMessageRequest(String conversationId, String message, String agentId,
+                                     List<String> attachmentIds) {
     }
 
     public record StopRequest(String conversationId) {

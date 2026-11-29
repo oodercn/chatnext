@@ -127,6 +127,14 @@ SSE 事件见 [contracts/events.contract.json](contracts/events.contract.json) �
 - [5.1 路线图（下一期开源范围）](docs/ROADMAP-5.1.md)
 - [Maven Central 发布指南](docs/PUBLISHING.md)
 
+## 附件
+
+- `POST /api/chat/attachments`（multipart：`file` + 可选 `conversationId`）上传并解析
+- `GET /api/chat/attachments?conversationId=` 列表；`DELETE /api/chat/attachments/{id}` 删除
+- 兼容完整前端：`POST /api/attachment/upload-batch`（`files[]`，返回 `rawText` / `charCount`）
+- 支持 `txt` / `md` / `pdf`，单文件 ≤10 MiB，正文存 SQLite
+- 发消息时用 `attachmentIds`；完整前端通过 `contextAttachments` 传入，二者都会拼入模型上下文
+
 ## 工具安全
 
 - `http.fetch` 只允许 http/https，拒绝回环、私网、链路本地地址，不跟随重定向。

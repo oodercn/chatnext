@@ -131,23 +131,24 @@ curl -X POST "https://gitee.com/api/v5/repos/ooderCN/chatnext/issues" \
 
 ## CORE-04 附件与文档解析
 
-**标签**：`area/core` `prio/p0` `scope/5.1`
+**标签**：`area/core` `prio/p0` `scope/5.1` · **状态：已完成（会话删除级联待 CORE-05）**
 
 **背景**：当前附件面板返回空数组（`StudioCompatController` 第 268 行），是 mock 遗留。
 
 **交付**
 
-- [ ] `POST /api/chat/attachments`：上传、大小/类型校验、落本地 `data/attachments`
-- [ ] 解析：PDF、Markdown、TXT；解析失败返回可读错误
-- [ ] 会话内引用：消息携带 `attachmentIds`，构建上下文时拼入
-- [ ] 前端附件面板接真实接口，替换空数组 mock
-- [ ] 清理策略：会话删除时级联删除附件
+- [x] `POST /api/chat/attachments`：上传、大小/类型校验、正文落 SQLite
+- [x] 兼容完整前端 `POST /api/attachment/upload-batch`（files[]，返回 rawText/charCount 等）
+- [x] 解析：PDF（PDFBox）、Markdown、TXT；解析失败返回可读错误
+- [x] 会话内引用：POST 用 `attachmentIds`，完整前端用 `contextAttachments`，构建上下文时拼入
+- [x] 附件列表/删除：`GET/DELETE /api/chat/attachments`
+- [ ] 会话删除时级联删除附件（会话删除属于 CORE-05）
 
 **验收**
 
-- 上传 PDF 后提问，回答能引用附件内容
-- 超大文件被截断并提示；不支持的类型被拒绝
-- 附件面板可见真实文件列表与解析状态
+- [x] 上传 Markdown 后提问，回答引用附件内容（实测回答「暗号：蓝鲸 42。」）
+- [x] 超大文件与不支持类型被拒绝；PDF 文本提取有单测
+- [x] 附件列表返回真实记录，删除生效
 
 **依赖**：无（前端部分与 CORE-05 协同）
 

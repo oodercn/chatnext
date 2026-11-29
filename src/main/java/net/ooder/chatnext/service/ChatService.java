@@ -67,11 +67,16 @@ public class ChatService {
     }
 
     public SseEmitter stream(String conversationId, String text, String agentId) {
+        return stream(conversationId, text, agentId, List.of());
+    }
+
+    public SseEmitter stream(String conversationId, String text, String agentId,
+                             List<AttachmentService.AttachmentContext> attachments) {
         SseEmitter emitter = new SseEmitter(properties.getSseTimeoutMs());
         SseEventSink sink = new SseEventSink(emitter);
         executor.submit(() -> {
             try {
-                run(conversationId, text, agentId, sink);
+                run(conversationId, text, agentId, attachments, sink);
             } catch (SseEventSink.ClientGoneException e) {
                 log.debug("client disconnected");
             } catch (Exception e) {
@@ -85,8 +90,13 @@ public class ChatService {
      * Runs one user turn. Public for tests; the SSE wrapper delegates here.
      */
     public void run(String conversationId, String text, String agentId, ChatEventSink sink) {
+        run(conversationId, text, agentId, List.of(), sink);
+    }
+
+    public void run(String conversationId, String text, String agentId,
+                    List<AttachmentService.AttachmentContext> attachments, ChatEventSink sink) {
         try {
-            runInternal(conversationId, text, agentId, sink);
+            runInternal(conversationId, text, agentId, attachments, sink);
         } catch (SseEventSink.ClientGoneException e) {
             throw e;
         } catch (Exception e) {
@@ -96,7 +106,9 @@ public class ChatService {
         }
     }
 
-    private void runInternal(String conversationId, String text, String agentId, ChatEventSink sink) throws Exception {
+    private void runInternal(String conversationId, String text, String agentId,
+                             List<AttachmentService.AttachmentContext> attachments,
+                             ChatEventSink sink) throws Exception {
         String userText = text == null ? "" : text.trim();
         if (userText.isEmpty()) {
             sink.event("error", Map.of("message", "message is required"));
@@ -132,6 +144,16 @@ public class ChatService {
                 sink.event("progress", Map.of("text", "上下文超出预算，已截断过长消息"));
             }
             List<Map<String, Object>> messages = new ArrayList<>(budget.messages());
+            if (attachments != null && !attachments.isEmpty()) {
+                sink.event("progress", Map.of("text", "已附加 " + attachments.size() + " 个文件"));
+                String augmented = withAttachments(userText, attachments);
+                for (int i = messages.size() - 1; i >= 0; i--) {
+                    if ("user".equals(messages.get(i).get("role"))) {
+                        messages.set(i, Map.of("role", "user", "content", augmented));
+                        break;
+                    }
+                }
+            }
 
             List<Map<String, Object>> toolDefinitions = tools.openAiTools();
             StringBuilder partial = new StringBuilder();
@@ -234,6 +256,14 @@ public class ChatService {
                 }
             }
         };
+    }
+
+    private String withAttachments(String userText, List<AttachmentService.AttachmentContext> attachments) {
+        StringBuilder value = new StringBuilder(userText).append("\n\n[附件内容]");
+        for (AttachmentService.AttachmentContext attachment : attachments) {
+            value.append("\n--- ").append(attachment.fileName()).append(" ---\n").append(attachment.text());
+        }
+        return value.toString();
     }
 
     private Conversation resolveConversation(String conversationId, String userText) {

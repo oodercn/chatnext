@@ -4,6 +4,7 @@ import net.ooder.chatnext.model.AgentInfo;
 import net.ooder.chatnext.model.Conversation;
 import net.ooder.chatnext.model.LlmSettings;
 import net.ooder.chatnext.model.Message;
+import net.ooder.chatnext.service.AttachmentService;
 import net.ooder.chatnext.service.ChatService;
 import net.ooder.chatnext.service.StreamRegistry;
 import net.ooder.chatnext.store.LlmSettingsStore;
@@ -42,15 +43,21 @@ public class StudioCompatController {
     private final LlmSettingsStore settingsStore;
     private final StreamRegistry streams;
     private final net.ooder.chatnext.service.LlmModelService modelService;
+    private final net.ooder.chatnext.service.AttachmentService attachmentsService;
+    private final com.fasterxml.jackson.databind.ObjectMapper mapper;
 
     public StudioCompatController(ChatService chatService, SqliteStore store,
                                   LlmSettingsStore settingsStore, StreamRegistry streams,
-                                  net.ooder.chatnext.service.LlmModelService modelService) {
+                                  net.ooder.chatnext.service.LlmModelService modelService,
+                                  net.ooder.chatnext.service.AttachmentService attachmentsService,
+                                  com.fasterxml.jackson.databind.ObjectMapper mapper) {
         this.chatService = chatService;
         this.store = store;
         this.settingsStore = settingsStore;
         this.streams = streams;
         this.modelService = modelService;
+        this.attachmentsService = attachmentsService;
+        this.mapper = mapper;
     }
 
     /* ==================== auth ==================== */
@@ -245,23 +252,36 @@ public class StudioCompatController {
     public SseEmitter streamGet(@RequestParam(required = false) String content,
                                 @RequestParam(required = false) String conversationId,
                                 @RequestParam(required = false) String targetAgentId,
-                                @RequestParam(required = false) String agentId) {
-        return stream(content, conversationId, firstNonBlank(targetAgentId, agentId));
+                                @RequestParam(required = false) String agentId,
+                                @RequestParam(required = false) String contextAttachments) {
+        return stream(content, conversationId, firstNonBlank(targetAgentId, agentId),
+                attachmentsService.contextsFromJson(contextAttachments, conversationId));
     }
 
     @PostMapping(value = "/api/studio/chat/stream",
             consumes = MediaType.APPLICATION_JSON_VALUE,
             produces = MediaType.TEXT_EVENT_STREAM_VALUE)
-    public SseEmitter streamPost(@RequestBody(required = false) Map<String, Object> body) {
+    public SseEmitter streamPost(@RequestBody(required = false) Map<String, Object> body) throws Exception {
         String content = body == null ? null : stringValue(body.get("content"));
         String conversationId = body == null ? null : stringValue(body.get("conversationId"));
         String agentId = body == null ? null
                 : firstNonBlank(stringValue(body.get("targetAgentId")), stringValue(body.get("agentId")));
-        return stream(content, conversationId, agentId);
+        Object raw = body == null ? null : body.get("contextAttachments");
+        if (raw == null && body != null) {
+            raw = body.get("attachments");
+        }
+        String json = raw == null ? null : (raw instanceof String text ? text : mapper.writeValueAsString(raw));
+        return stream(content, conversationId, agentId,
+                attachmentsService.contextsFromJson(json, conversationId));
     }
 
     private SseEmitter stream(String content, String conversationId, String agentId) {
-        SseEmitter emitter = chatService.stream(conversationId, content, agentId);
+        return stream(content, conversationId, agentId, List.of());
+    }
+
+    private SseEmitter stream(String content, String conversationId, String agentId,
+                              List<AttachmentService.AttachmentContext> attachments) {
+        SseEmitter emitter = chatService.stream(conversationId, content, agentId, attachments);
         if (conversationId != null && !conversationId.isBlank()) {
             emitter.onCompletion(() -> streams.cancel(conversationId));
             emitter.onTimeout(() -> streams.cancel(conversationId));
