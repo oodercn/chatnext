@@ -4,6 +4,12 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import jakarta.annotation.PostConstruct;
 import jakarta.annotation.PreDestroy;
 import net.ooder.chatnext.service.ToolRegistry;
+import net.ooder.sdk.mcp.HttpMcpTransport;
+import net.ooder.sdk.mcp.McpClient;
+import net.ooder.sdk.mcp.McpServerConfig;
+import net.ooder.sdk.mcp.McpToolDescriptor;
+import net.ooder.sdk.mcp.McpTransport;
+import net.ooder.sdk.mcp.StdioMcpTransport;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Component;
@@ -91,12 +97,12 @@ public class McpServerManager {
 
             McpClient client = new McpClient(name, transport, mapper, timeoutOf(config));
             client.initialize();
-            List<McpToolInfo> tools = client.listTools();
+            List<McpToolDescriptor> tools = client.listTools();
             List<String> allow = config.getTools();
 
             int registered = 0;
             List<String> names = new ArrayList<>();
-            for (McpToolInfo info : tools) {
+            for (McpToolDescriptor info : tools) {
                 if (allow != null && !allow.isEmpty() && !allow.contains(info.name())) {
                     continue;
                 }

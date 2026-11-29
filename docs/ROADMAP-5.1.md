@@ -60,7 +60,7 @@
 
 | 类别 | 模块 |
 |---|---|
-| 本期开源 | chatnext 全量（含新增 `chatnext-mcp`）、`ooder-agent-bom` |
+| 本期开源 | chatnext 全量、`agent-sdk-mcp`（MCP 客户端）、`llm-sdk` 多模型路由实现、`ooder-agent-bom` |
 | 已开源可复用 | agent-sdk 全家桶、skills-framework + skill-*、scene-engine + 6 适配器、ooder-common、ooder-sc-sdk、domain-spi/lucene/a2a |
 | 下期候选 | `a2ui-mvp-core/web`、`skill-center`、`ooder-authz-core`（先开 PDP 契约）、`ooder-codegen-core`（模板引擎部分） |
 | 不开源 | `ooder-biz-*`、`ooder-domain-finance/decision/form/org/bpm`、`aiserver`、`im-ai`、`console-ai`、`bpm-server`、`vfs-*`、`org-server`、`lucene-server`、`cluster`、`ouc-core` |

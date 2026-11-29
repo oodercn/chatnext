@@ -1,5 +1,6 @@
 package net.ooder.chatnext.mcp;
 
+import net.ooder.sdk.mcp.McpServerConfig;
 import org.springframework.boot.context.properties.ConfigurationProperties;
 
 import java.util.ArrayList;

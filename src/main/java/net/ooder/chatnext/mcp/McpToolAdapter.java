@@ -1,6 +1,7 @@
 package net.ooder.chatnext.mcp;
 
 import net.ooder.chatnext.service.tool.Tool;
+import net.ooder.sdk.mcp.McpToolDescriptor;
 
 import java.util.LinkedHashMap;
 import java.util.Map;
@@ -23,7 +24,7 @@ public class McpToolAdapter implements Tool {
     private final Map<String, Object> parameters;
     private final Invoker invoker;
 
-    public McpToolAdapter(String server, McpToolInfo info, Invoker invoker) {
+    public McpToolAdapter(String server, McpToolDescriptor info, Invoker invoker) {
         this.name = exposeName(server, info.name());
         this.remoteName = info.name();
         this.description = "[MCP:" + server + "] " + (info.description() == null ? "" : info.description());

@@ -1,6 +1,7 @@
 package net.ooder.chatnext.mcp;
 
 import net.ooder.chatnext.service.ToolRegistry;
+import net.ooder.sdk.mcp.McpToolDescriptor;
 import org.junit.jupiter.api.Test;
 
 import java.util.List;
@@ -29,7 +30,7 @@ class McpToolAdapterTest {
 
     @Test
     void normalizesSchemaAndDelegatesCall() throws Exception {
-        McpToolInfo info = new McpToolInfo("add", "add two numbers", Map.of("type", "object"));
+        McpToolDescriptor info = new McpToolDescriptor("add", "add two numbers", Map.of("type", "object"));
         McpToolAdapter adapter = new McpToolAdapter("fake", info,
                 (tool, args) -> tool + ":" + args.get("a"));
         assertEquals("mcp_fake_add", adapter.name());
@@ -42,7 +43,7 @@ class McpToolAdapterTest {
     @Test
     void registersIntoRegistry() {
         ToolRegistry registry = new ToolRegistry(List.of(), new com.fasterxml.jackson.databind.ObjectMapper());
-        McpToolInfo info = new McpToolInfo("ping", "ping", Map.of());
+        McpToolDescriptor info = new McpToolDescriptor("ping", "ping", Map.of());
         registry.register(new McpToolAdapter("s1", info, (tool, args) -> "pong"));
         assertTrue(registry.has("mcp_s1_ping"));
         assertEquals("pong", registry.execute("mcp_s1_ping", "{}"));

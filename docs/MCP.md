@@ -2,6 +2,8 @@
 
 chatnext 5.1 起内置 MCP（Model Context Protocol）客户端，可直接把外部 MCP Server 的工具接入对话。
 
+实现位置：`agent-sdk/agent-sdk-mcp`（坐标 `net.ooder:agent-sdk-mcp:5.1.0-SNAPSHOT`）。协议、传输与工具发现都在 SDK；chatnext 只负责 Spring 配置装配、工具适配与状态接口。
+
 ## 配置
 
 在 `application.yml` 或启动参数中声明：

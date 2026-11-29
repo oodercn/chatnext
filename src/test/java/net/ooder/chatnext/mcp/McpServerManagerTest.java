@@ -2,6 +2,7 @@ package net.ooder.chatnext.mcp;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import net.ooder.chatnext.service.ToolRegistry;
+import net.ooder.sdk.mcp.McpServerConfig;
 import org.junit.jupiter.api.Test;
 
 import java.nio.file.Path;

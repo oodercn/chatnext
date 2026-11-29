@@ -70,7 +70,7 @@
         <dependency>
             <groupId>net.ooder</groupId>
             <artifactId>llm-sdk</artifactId>
-            <version>5.0.1</version>
+            <version>5.1.0-SNAPSHOT</version>
             <!-- llm-sdk 的父 POM 声明了 ooder-workflow（平台内部 Web 链路），
                  对话场景不需要，排除以免引入 iot-webclient 上下文与整条 Web 依赖。 -->
             <exclusions>
@@ -85,6 +85,12 @@
             <groupId>net.ooder</groupId>
             <artifactId>context-spi</artifactId>
             <version>5.0.1</version>
+        </dependency>
+        <!-- 5.1 基线：MCP 客户端（stdio / streamable HTTP），协议实现位于 agent-sdk -->
+        <dependency>
+            <groupId>net.ooder</groupId>
+            <artifactId>agent-sdk-mcp</artifactId>
+            <version>5.1.0-SNAPSHOT</version>
         </dependency>
         <dependency>
             <groupId>org.xerial</groupId>

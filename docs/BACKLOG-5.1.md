@@ -40,7 +40,7 @@ curl -X POST "https://gitee.com/api/v5/repos/ooderCN/chatnext/issues" \
 
 **交付**
 
-- [x] 实现 stdio 与 HTTP/SSE 两种传输（本期先落在 `net.ooder.chatnext.mcp` 包内，5.1 core/app 拆分时抽为独立模块，避免破坏现行单模块构建）
+- [x] 实现 stdio 与 HTTP/SSE 两种传输，代码位于 `agent-sdk/agent-sdk-mcp`（`net.ooder:agent-sdk-mcp:5.1.0-SNAPSHOT`），chatnext 仅做配置装配
 - [x] 工具发现：读取 `tools/list`，把 JSON Schema 映射为现有 `Tool` 契约
 - [x] 调用：`tools/call` 结果转为 `tool_call` 事件，支持超时与取消
 - [x] 配置：`chatnext.mcp.servers[]`（name、transport、command/url、env、headers、timeout）
@@ -92,7 +92,19 @@ curl -X POST "https://gitee.com/api/v5/repos/ooderCN/chatnext/issues" \
 
 ## CORE-03 多模型配置与路由
 
-**标签**：`area/core` `prio/p0` `scope/5.1`
+**标签**：`area/core` `prio/p0` `scope/5.1` · **状态：SDK 侧已完成，应用侧待接入**
+
+**已完成（SDK）**
+
+- `llm-sdk 5.1.0-SNAPSHOT` 新增 `MultiLlmAdapterApiImpl`：Provider 注册、模型入池、选路、协议适配、失败降级
+- 复用既有 `LlmRouterImpl` 策略（轮询 / 最低延迟 / 加权 / 成本）
+- 单元测试：`MultiLlmAdapterApiImplTest`
+
+**待做（chatnext）**
+
+- 多模型 CRUD 接口与前端配置页
+- 会话内模型切换与降级事件提示
+- 旧 `llm-settings.json` 迁移
 
 **背景**：单配置是日常使用的第一道墙，也无法做降级。
 
