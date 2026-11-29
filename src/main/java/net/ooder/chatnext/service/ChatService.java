@@ -118,13 +118,20 @@ public class ChatService {
             sink.event("connected", connected);
             store.addEvent(conversation.id(), "connected", connected);
 
-            List<Map<String, Object>> messages = new ArrayList<>();
-            messages.add(Map.of("role", "system", "content", systemPrompt(agentId)));
+            String system = systemPrompt(agentId);
+            List<Map<String, Object>> history = new ArrayList<>();
             for (Message message : store.listMessages(conversation.id(), properties.getMaxHistory())) {
                 if ("user".equals(message.role()) || "assistant".equals(message.role())) {
-                    messages.add(Map.of("role", message.role(), "content", message.content()));
+                    history.add(Map.of("role", message.role(), "content", message.content()));
                 }
             }
+            ContextBudgeter.Result budget = ContextBudgeter.apply(system, history, properties.getTokenBudget());
+            if (budget.dropped() > 0) {
+                sink.event("progress", Map.of("text", "上下文超出预算，已省略 " + budget.dropped() + " 条历史消息"));
+            } else if (budget.truncated()) {
+                sink.event("progress", Map.of("text", "上下文超出预算，已截断过长消息"));
+            }
+            List<Map<String, Object>> messages = new ArrayList<>(budget.messages());
 
             List<Map<String, Object>> toolDefinitions = tools.openAiTools();
             StringBuilder partial = new StringBuilder();

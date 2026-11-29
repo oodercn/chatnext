@@ -76,6 +76,8 @@ docker compose up --build
 | `CHATNEXT_LLM_BASE_URL` | `http://localhost:11434/v1` | 首次启动的默认 LLM 地址 |
 | `CHATNEXT_LLM_MODEL` | `qwen2.5:7b` | 首次启动的默认模型 |
 | `CHATNEXT_LLM_API_KEY` | 空 | 首次启动的默认密钥 |
+| `CHATNEXT_TOKEN_BUDGET` | `8000` | 单轮上下文 token 预算，超出后截断最旧历史 |
+| `CHATNEXT_MCP_ENABLED` | `true` | 是否启用 MCP 客户端 |
 
 `CHATNEXT_LLM_*` 只在配置文件不存在时生效；之后以界面保存的配置为准。
 

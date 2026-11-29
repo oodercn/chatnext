@@ -26,6 +26,9 @@ public class ChatNextProperties {
     /** SSE timeout in milliseconds. */
     private long sseTimeoutMs = 300_000L;
 
+    /** 单轮上下文 token 预算（含系统提示词与输出预留）。 */
+    private int tokenBudget = 8_000;
+
     public String getToken() {
         return token;
     }
@@ -80,5 +83,13 @@ public class ChatNextProperties {
 
     public void setSseTimeoutMs(long sseTimeoutMs) {
         this.sseTimeoutMs = sseTimeoutMs;
+    }
+
+    public int getTokenBudget() {
+        return tokenBudget;
+    }
+
+    public void setTokenBudget(int tokenBudget) {
+        this.tokenBudget = tokenBudget;
     }
 }

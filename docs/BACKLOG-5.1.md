@@ -107,13 +107,13 @@ curl -X POST "https://gitee.com/api/v5/repos/ooderCN/chatnext/issues" \
 - 智能体级绑定：`GET /api/chat/llm/agents`、`PUT /api/chat/llm/agents/{agentId}`
 - 解析顺序：显式模型 → 会话绑定 → 智能体绑定 → SDK 选路 → `default` → 第一个启用模型 → 旧单配置
 - 降级接线：主模型无 token 产出即失败时，调用 SDK `fallbackModel` 切换并写 `progress` 事件
+- 单轮 token 预算：`CHATNEXT_TOKEN_BUDGET`（默认 8000），超出时从最旧历史截断并写 `progress`
 - 旧 `llm-settings.json` 首次启动自动迁移为 `default` 供应商与模型
 - lite 工作台新增模型下拉，切换即写入会话绑定
 - 保留 `/api/chat/settings/llm`，保存时同步 `default` 记录
 
 **待做**
 
-- 单轮 token 预算
 - 完整前端多模型管理页与 agent 绑定页（当前交付 API + lite 下拉）
 
 **背景**：单配置是日常使用的第一道墙，也无法做降级。
