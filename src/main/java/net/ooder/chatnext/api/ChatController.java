@@ -3,8 +3,10 @@ package net.ooder.chatnext.api;
 import net.ooder.chatnext.model.AgentInfo;
 import net.ooder.chatnext.model.Conversation;
 import net.ooder.chatnext.model.Message;
+import net.ooder.chatnext.model.StoredEvent;
 import net.ooder.chatnext.model.ToolInfo;
 import net.ooder.chatnext.service.ChatService;
+import net.ooder.chatnext.service.StreamRegistry;
 import net.ooder.chatnext.service.ToolRegistry;
 import net.ooder.chatnext.store.LlmSettingsStore;
 import net.ooder.chatnext.store.SqliteStore;
@@ -29,13 +31,15 @@ public class ChatController {
     private final SqliteStore store;
     private final ToolRegistry tools;
     private final LlmSettingsStore settingsStore;
+    private final StreamRegistry streams;
 
     public ChatController(ChatService chatService, SqliteStore store, ToolRegistry tools,
-                          LlmSettingsStore settingsStore) {
+                          LlmSettingsStore settingsStore, StreamRegistry streams) {
         this.chatService = chatService;
         this.store = store;
         this.tools = tools;
         this.settingsStore = settingsStore;
+        this.streams = streams;
     }
 
     @PostMapping("/conversations")
@@ -52,6 +56,11 @@ public class ChatController {
     @GetMapping("/conversations/{id}/messages")
     public List<Message> messages(@PathVariable String id) {
         return store.listMessages(id, 500);
+    }
+
+    @GetMapping("/conversations/{id}/events")
+    public List<StoredEvent> events(@PathVariable String id) {
+        return store.listEvents(id, 500);
     }
 
     @GetMapping("/agents")
@@ -81,6 +90,18 @@ public class ChatController {
         return chatService.stream(conversationId, message, agentId);
     }
 
+    @PostMapping(value = "/stream", consumes = MediaType.APPLICATION_JSON_VALUE,
+            produces = MediaType.TEXT_EVENT_STREAM_VALUE)
+    public SseEmitter streamPost(@RequestBody SendMessageRequest request) {
+        return chatService.stream(request.conversationId(), request.message(), request.agentId());
+    }
+
+    @PostMapping("/stop")
+    public Map<String, Object> stop(@RequestBody StopRequest request) {
+        streams.cancel(request.conversationId());
+        return Map.of("ok", true);
+    }
+
     @PostMapping("/confirm")
     public Map<String, Object> confirm(@RequestBody(required = false) Map<String, Object> request) {
         return Map.of("ok", true, "message", "confirm is reserved for the MVP");
@@ -92,5 +113,11 @@ public class ChatController {
     }
 
     public record CreateConversationRequest(String title) {
+    }
+
+    public record SendMessageRequest(String conversationId, String message, String agentId) {
+    }
+
+    public record StopRequest(String conversationId) {
     }
 }

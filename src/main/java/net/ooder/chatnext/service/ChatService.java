@@ -22,6 +22,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
+import java.util.concurrent.atomic.AtomicBoolean;
 
 @Service
 public class ChatService {
@@ -45,22 +46,25 @@ public class ChatService {
     private final ToolRegistry tools;
     private final LlmClient llm;
     private final ChatNextProperties properties;
+    private final StreamRegistry streams;
     private final ExecutorService executor = Executors.newVirtualThreadPerTaskExecutor();
 
     public ChatService(SqliteStore store,
                        LlmSettingsStore settingsStore,
                        ToolRegistry tools,
                        LlmClient llm,
-                       ChatNextProperties properties) {
+                       ChatNextProperties properties,
+                       StreamRegistry streams) {
         this.store = store;
         this.settingsStore = settingsStore;
         this.tools = tools;
         this.llm = llm;
         this.properties = properties;
+        this.streams = streams;
     }
 
     public List<AgentInfo> agents() {
-        return new ArrayList<>(AGENTS.values());
+        return List.of(AGENTS.get("general"), AGENTS.get("example"));
     }
 
     public SseEmitter stream(String conversationId, String text, String agentId) {
@@ -73,13 +77,6 @@ public class ChatService {
                 log.debug("client disconnected");
             } catch (Exception e) {
                 log.warn("chat stream failed", e);
-                try {
-                    sink.event("error", Map.of("message", safeMessage(e)));
-                } catch (Exception ignored) {
-                    // client already gone
-                } finally {
-                    sink.complete();
-                }
             }
         });
         return emitter;
@@ -88,7 +85,19 @@ public class ChatService {
     /**
      * Runs one user turn. Public for tests; the SSE wrapper delegates here.
      */
-    public void run(String conversationId, String text, String agentId, ChatEventSink sink) throws Exception {
+    public void run(String conversationId, String text, String agentId, ChatEventSink sink) {
+        try {
+            runInternal(conversationId, text, agentId, sink);
+        } catch (SseEventSink.ClientGoneException e) {
+            throw e;
+        } catch (Exception e) {
+            log.warn("chat turn failed", e);
+            sink.event("error", Map.of("message", safeMessage(e)));
+            sink.complete();
+        }
+    }
+
+    private void runInternal(String conversationId, String text, String agentId, ChatEventSink sink) throws Exception {
         String userText = text == null ? "" : text.trim();
         if (userText.isEmpty()) {
             sink.event("error", Map.of("message", "message is required"));
@@ -97,64 +106,110 @@ public class ChatService {
         }
 
         Conversation conversation = resolveConversation(conversationId, userText);
-        Message userMessage = store.addMessage(conversation.id(), "user", userText);
-        sink.event("connected", Map.of("conversationId", conversation.id(), "userMessageId", userMessage.id()));
+        AtomicBoolean cancelled = streams.register(conversation.id());
+        try {
+            Message userMessage = store.addMessage(conversation.id(), "user", userText);
+            sink.event("connected", Map.of("conversationId", conversation.id(), "userMessageId", userMessage.id()));
+            store.addEvent(conversation.id(), "connected",
+                    Map.of("conversationId", conversation.id(), "userMessageId", userMessage.id()));
 
-        LlmSettings settings = settingsStore.get();
-        List<Map<String, Object>> messages = new ArrayList<>();
-        messages.add(Map.of("role", "system", "content", systemPrompt(agentId)));
-        for (Message message : store.listMessages(conversation.id(), properties.getMaxHistory())) {
-            if ("user".equals(message.role()) || "assistant".equals(message.role())) {
-                messages.add(Map.of("role", message.role(), "content", message.content()));
+            LlmSettings settings = settingsStore.get();
+            List<Map<String, Object>> messages = new ArrayList<>();
+            messages.add(Map.of("role", "system", "content", systemPrompt(agentId)));
+            for (Message message : store.listMessages(conversation.id(), properties.getMaxHistory())) {
+                if ("user".equals(message.role()) || "assistant".equals(message.role())) {
+                    messages.add(Map.of("role", message.role(), "content", message.content()));
+                }
             }
-        }
 
-        List<Map<String, Object>> toolDefinitions = tools.openAiTools();
-        String finalContent = "";
-        boolean completed = false;
+            List<Map<String, Object>> toolDefinitions = tools.openAiTools();
+            StringBuilder partial = new StringBuilder();
+            String finalContent = "";
+            boolean completed = false;
+            boolean stopped = false;
 
-        for (int round = 0; round < properties.getMaxToolRounds() && !completed; round++) {
-            LlmResult result = llm.chatStream(settings, messages, toolDefinitions, new LlmClient.LlmListener() {
-                @Override
-                public void onToken(String chunk) {
-                    if (chunk != null && !chunk.isEmpty()) {
-                        sink.event("token", Map.of("text", chunk));
-                    }
+            for (int round = 0; round < properties.getMaxToolRounds() && !completed; round++) {
+                if (cancelled.get()) {
+                    stopped = true;
+                    break;
+                }
+                partial.setLength(0);
+                sink.event("progress", Map.of("text", round == 0 ? "正在请求模型" : "正在生成回答"));
+                LlmResult result;
+                try {
+                    result = llm.chatStream(settings, messages, toolDefinitions, listener(sink, cancelled, partial));
+                } catch (CancelledException e) {
+                    stopped = true;
+                    break;
                 }
 
-                @Override
-                public void onThinking(String chunk) {
-                    if (chunk != null && !chunk.isEmpty()) {
-                        sink.event("thinking", Map.of("text", chunk));
-                    }
+                if (result.toolCalls().isEmpty()) {
+                    finalContent = result.content().isEmpty() ? partial.toString() : result.content();
+                    completed = true;
+                    break;
                 }
-            });
 
-            if (result.toolCalls().isEmpty()) {
+                messages.add(assistantToolCallMessage(result));
+                for (ToolCall call : result.toolCalls()) {
+                    if (cancelled.get()) {
+                        stopped = true;
+                        break;
+                    }
+                    executeTool(conversation.id(), call, messages, sink);
+                }
                 finalContent = result.content();
-                completed = true;
-                break;
+                if (stopped) {
+                    break;
+                }
+                sink.event("progress", Map.of("text", "工具执行完成，正在生成回答"));
             }
 
-            messages.add(assistantToolCallMessage(result));
-            for (ToolCall call : result.toolCalls()) {
-                executeTool(conversation.id(), call, messages, sink);
+            if (stopped) {
+                finalContent = partial.toString();
+                if (finalContent.isBlank()) {
+                    finalContent = "已停止。";
+                }
+            } else if (!completed) {
+                finalContent = (finalContent == null ? "" : finalContent + "\n") + "[已达到工具调用轮次上限]";
             }
-            finalContent = result.content();
-        }
 
-        if (!completed) {
-            finalContent = (finalContent == null ? "" : finalContent + "\n") + "[已达到工具调用轮次上限]";
+            Message assistant = store.addMessage(conversation.id(), "assistant", finalContent);
+            Map<String, Object> complete = new LinkedHashMap<>();
+            complete.put("conversationId", conversation.id());
+            complete.put("messageId", assistant.id());
+            complete.put("content", finalContent);
+            complete.put("stopped", stopped);
+            sink.event("complete", complete);
+            store.addEvent(conversation.id(), "complete", complete);
+            sink.complete();
+        } finally {
+            streams.unregister(conversation.id(), cancelled);
         }
+    }
 
-        Message assistant = store.addMessage(conversation.id(), "assistant", finalContent);
-        Map<String, Object> complete = new LinkedHashMap<>();
-        complete.put("conversationId", conversation.id());
-        complete.put("messageId", assistant.id());
-        complete.put("content", finalContent);
-        sink.event("complete", complete);
-        store.addEvent(conversation.id(), "complete", complete);
-        sink.complete();
+    private LlmClient.LlmListener listener(ChatEventSink sink, AtomicBoolean cancelled, StringBuilder partial) {
+        return new LlmClient.LlmListener() {
+            @Override
+            public void onToken(String chunk) {
+                if (cancelled.get()) {
+                    throw new CancelledException();
+                }
+                if (chunk != null && !chunk.isEmpty()) {
+                    partial.append(chunk);
+                    sink.event("token", Map.of("text", chunk));
+                }
+            }
+
+            @Override
+            public void onThinking(String chunk) {
+                if (cancelled.get()) {
+                    throw new CancelledException();
+                }
+                if (chunk != null && !chunk.isEmpty()) {
+                    sink.event("thinking", Map.of("text", chunk));
+                }
+            }
+        };
     }
 
     private Conversation resolveConversation(String conversationId, String userText) {
@@ -240,5 +295,8 @@ public class ChatService {
     @PreDestroy
     public void shutdown() {
         executor.shutdownNow();
+    }
+
+    private static final class CancelledException extends RuntimeException {
     }
 }

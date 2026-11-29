@@ -12,9 +12,10 @@
    ▼
 chatnext-server (Spring Boot 3.5.3 / JDK 25)
    ├─ TokenFilter          固定令牌鉴权
-   ├─ ChatController       会话、消息、智能体、工具、流
+   ├─ ChatController       会话、消息、事件、智能体、工具、流（GET/POST）
    ├─ SettingsController   LLM 配置与连通性测试
-   ├─ ChatService          单轮对话编排、工具循环
+   ├─ ChatService          单轮对话编排、工具循环、停止
+   ├─ StreamRegistry       会话级停止标记
    ├─ LlmClient            OpenAI 兼容流式客户端
    ├─ ToolRegistry         time.now / http.fetch / file.read
    ├─ SqliteStore          conversation / message / event
@@ -32,6 +33,8 @@ chatnext-server (Spring Boot 3.5.3 / JDK 25)
    - 工具调用 → `tool_call` + `step`
 5. 工具执行结果作为 `role=tool` 消息回填，进入下一轮，最多 3 轮。
 6. 最终内容保存为 assistant 消息，发送 `complete`。
+7. 停止请求写入 `StreamRegistry`，服务端在下个 token/工具边界中断并返回 `stopped=true`。
+8. 工具事件写入 `event` 表；前端切换会话时通过 `GET /conversations/{id}/events` 恢复任务面板。
 
 ## 数据模型
 

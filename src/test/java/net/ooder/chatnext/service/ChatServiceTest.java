@@ -45,7 +45,7 @@ class ChatServiceTest {
         ToolRegistry registry = new ToolRegistry(
                 List.of(new TimeTool(), new HttpFetchTool(), fileRead), mapper);
 
-        ChatService service = new ChatService(store, settings, registry, new FakeLlm(), properties);
+        ChatService service = new ChatService(store, settings, registry, new FakeLlm(), properties, new StreamRegistry());
         RecordingSink sink = new RecordingSink();
         service.run(null, "现在几点？", "general", sink);
 
@@ -59,6 +59,68 @@ class ChatServiceTest {
         String conversationId = String.valueOf(((Map<?, ?>) sink.connected.data()).get("conversationId"));
         assertEquals(2, store.listMessages(conversationId, 20).size());
         assertEquals("assistant", store.listMessages(conversationId, 20).get(1).role());
+        assertTrue(store.listEvents(conversationId, 20).stream()
+                .anyMatch(event -> "tool_call".equals(event.type())));
+    }
+
+    @Test
+    void stopsWhenCancelled() throws Exception {
+        ChatNextProperties properties = new ChatNextProperties();
+        properties.setDbPath(temp.resolve("stop.db").toString());
+        properties.setSettingsPath(temp.resolve("stop-settings.json").toString());
+        properties.setWorkDir(temp.resolve("stop-workspace").toString());
+
+        ObjectMapper mapper = new ObjectMapper();
+        SqliteStore store = new SqliteStore(properties, mapper);
+        store.init();
+        LlmSettingsStore settings = new LlmSettingsStore(properties, mapper);
+        settings.init();
+        FileReadTool fileRead = new FileReadTool(properties);
+        fileRead.init();
+        ToolRegistry registry = new ToolRegistry(
+                List.of(new TimeTool(), new HttpFetchTool(), fileRead), mapper);
+        StreamRegistry streams = new StreamRegistry();
+        ChatService service = new ChatService(store, settings, registry, new SlowLlm(), properties, streams);
+
+        RecordingSink sink = new RecordingSink();
+        Thread worker = new Thread(() -> service.run(null, "slow please", "general", sink));
+        worker.start();
+        long deadline = System.currentTimeMillis() + 3000;
+        while (sink.connected == null && System.currentTimeMillis() < deadline) {
+            Thread.sleep(10);
+        }
+        assertNotNull(sink.connected);
+        String conversationId = String.valueOf(((Map<?, ?>) sink.connected.data()).get("conversationId"));
+        streams.cancel(conversationId);
+        worker.join(5000);
+
+        assertNotNull(sink.complete);
+        assertEquals(Boolean.TRUE, ((Map<?, ?>) sink.complete.data()).get("stopped"));
+    }
+
+    @Test
+    void emitsErrorWhenLlmFails() throws Exception {
+        ChatNextProperties properties = new ChatNextProperties();
+        properties.setDbPath(temp.resolve("error.db").toString());
+        properties.setSettingsPath(temp.resolve("error-settings.json").toString());
+        properties.setWorkDir(temp.resolve("error-workspace").toString());
+
+        ObjectMapper mapper = new ObjectMapper();
+        SqliteStore store = new SqliteStore(properties, mapper);
+        store.init();
+        LlmSettingsStore settings = new LlmSettingsStore(properties, mapper);
+        settings.init();
+        FileReadTool fileRead = new FileReadTool(properties);
+        fileRead.init();
+        ToolRegistry registry = new ToolRegistry(
+                List.of(new TimeTool(), new HttpFetchTool(), fileRead), mapper);
+
+        ChatService service = new ChatService(store, settings, registry, new FailingLlm(), properties, new StreamRegistry());
+        RecordingSink sink = new RecordingSink();
+        service.run(null, "fail please", "general", sink);
+
+        assertTrue(sink.types.contains("error"));
+        assertTrue(sink.completed);
     }
 
     private static final class FakeLlm implements LlmClient {
@@ -78,6 +140,35 @@ class ChatServiceTest {
         @Override
         public LlmTestResult test(LlmSettings settings) {
             return new LlmTestResult(true, "connected");
+        }
+    }
+
+    private static final class SlowLlm implements LlmClient {
+        @Override
+        public LlmResult chatStream(LlmSettings settings, List<Map<String, Object>> messages,
+                                    List<Map<String, Object>> tools, LlmListener listener) throws Exception {
+            listener.onToken("part1");
+            Thread.sleep(800);
+            listener.onToken("part2");
+            return new LlmResult("part1part2", List.of());
+        }
+
+        @Override
+        public LlmTestResult test(LlmSettings settings) {
+            return new LlmTestResult(true, "connected");
+        }
+    }
+
+    private static final class FailingLlm implements LlmClient {
+        @Override
+        public LlmResult chatStream(LlmSettings settings, List<Map<String, Object>> messages,
+                                    List<Map<String, Object>> tools, LlmListener listener) {
+            throw new IllegalStateException("boom");
+        }
+
+        @Override
+        public LlmTestResult test(LlmSettings settings) {
+            return new LlmTestResult(false, "boom");
         }
     }
 

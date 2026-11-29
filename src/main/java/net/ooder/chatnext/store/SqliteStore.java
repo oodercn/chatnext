@@ -1,11 +1,13 @@
 package net.ooder.chatnext.store;
 
+import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import jakarta.annotation.PostConstruct;
 import jakarta.annotation.PreDestroy;
 import net.ooder.chatnext.config.ChatNextProperties;
 import net.ooder.chatnext.model.Conversation;
 import net.ooder.chatnext.model.Message;
+import net.ooder.chatnext.model.StoredEvent;
 import org.springframework.stereotype.Component;
 
 import java.nio.file.Files;
@@ -18,6 +20,7 @@ import java.sql.SQLException;
 import java.sql.Statement;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 
 @Component
@@ -188,6 +191,31 @@ public class SqliteStore {
             // Event persistence is best-effort and must never break the live stream.
             org.slf4j.LoggerFactory.getLogger(SqliteStore.class).warn("persist event failed: {}", e.getMessage());
         }
+    }
+
+    public synchronized List<StoredEvent> listEvents(String conversationId, int limit) {
+        List<StoredEvent> result = new ArrayList<>();
+        try (Connection connection = connect();
+             PreparedStatement ps = connection.prepareStatement(
+                     "SELECT type, data, created_at FROM event WHERE conversation_id=? ORDER BY created_at ASC LIMIT ?")) {
+            ps.setString(1, conversationId);
+            ps.setInt(2, Math.max(1, limit));
+            try (ResultSet rs = ps.executeQuery()) {
+                while (rs.next()) {
+                    Map<String, Object> data;
+                    try {
+                        data = mapper.readValue(rs.getString(2), new TypeReference<Map<String, Object>>() {
+                        });
+                    } catch (Exception parseError) {
+                        data = java.util.Map.of();
+                    }
+                    result.add(new StoredEvent(rs.getString(1), data, rs.getLong(3)));
+                }
+            }
+        } catch (SQLException e) {
+            throw new IllegalStateException("list events failed", e);
+        }
+        return result;
     }
 
     @PreDestroy

@@ -4,11 +4,12 @@
 
 ## MVP 范围
 
-- 流式对话（SSE）
+- 流式对话（SSE，GET 与 POST 两种入口）
 - 单用户固定令牌
-- 本地 SQLite 会话与消息
+- 本地 SQLite 会话、消息与任务事件
 - 内置 Ollama + 外接 OpenAI 兼容接口
 - 独立 LLM 配置界面
+- `@` 智能体选择、停止生成、任务面板恢复
 - 三个工具：`time.now`、`http.fetch`、`file.read`
 - 任务面板：步骤、工具调用、结果
 
@@ -72,10 +73,13 @@ docker compose up --build
 
 | 方法 | 路径 | 说明 |
 |---|---|---|
-| GET | `/api/chat/stream` | SSE 对话流 |
+| GET | `/api/chat/stream` | SSE 对话流（短消息 / EventSource） |
+| POST | `/api/chat/stream` | SSE 对话流（长消息 / fetch 流式读取） |
+| POST | `/api/chat/stop` | 停止当前会话的生成 |
 | POST | `/api/chat/conversations` | 新建会话 |
 | GET | `/api/chat/conversations` | 会话列表 |
 | GET | `/api/chat/conversations/{id}/messages` | 历史消息 |
+| GET | `/api/chat/conversations/{id}/events` | 任务/工具事件（用于恢复任务面板） |
 | GET | `/api/chat/agents` | 智能体列表 |
 | GET | `/api/chat/tools` | 工具列表 |
 | GET | `/api/chat/models` | 当前模型 |

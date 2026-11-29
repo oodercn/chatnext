@@ -9,6 +9,8 @@
 - SQLite 持久化：会话、消息、事件。
 - 内置 Ollama 与外接 OpenAI 兼容接口，独立 LLM 配置界面与连通性测试。
 - 三个工具：`time.now`、`http.fetch`、`file.read`。
+- `@` 智能体选择、停止生成、任务面板从事件表恢复。
+- 长消息通过 `POST /api/chat/stream` 发送，短消息走 EventSource。
 - SSE 契约 `contracts/events.contract.json` 与契约测试。
 - Dockerfile、docker-compose、Quickstart。
 

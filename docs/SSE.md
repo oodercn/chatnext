@@ -2,6 +2,14 @@
 
 端点：`GET /api/chat/stream?conversationId=&message=&agentId=&token=`
 
+长消息可用 `POST /api/chat/stream`，请求体：
+
+```json
+{"conversationId":"...","message":"...","agentId":"general"}
+```
+
+停止生成：`POST /api/chat/stop`，请求体 `{"conversationId":"..."}`。服务端会在下一个 token/工具边界停止，并返回 `complete` 事件，`data.stopped=true`。
+
 - `Content-Type: text/event-stream`
 - 每个事件形如：
 
@@ -20,7 +28,7 @@ data: {"text":"你好"}
 | `step` | `{id, title, status}` | 任务步骤，status=`running/done` |
 | `tool_call` | `{id, name, arguments, status, result?}` | 工具调用与结果 |
 | `token` | `{text}` | 正文增量 |
-| `progress` | `{text}` | 预留进度 |
+| `progress` | `{text}` | 进度提示（请求模型 / 生成回答） |
 | `complete` | `{conversationId, messageId, content}` | 本轮完成 |
 | `error` | `{message}` | 错误，流随后关闭 |
 
