@@ -16,7 +16,9 @@ import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Statement;
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -71,6 +73,13 @@ public class LlmConfigStore {
                     )
                     """);
             statement.execute("CREATE INDEX IF NOT EXISTS idx_llm_model_provider ON llm_model(provider_id)");
+            statement.execute("""
+                    CREATE TABLE IF NOT EXISTS llm_agent_binding (
+                        agent_id TEXT PRIMARY KEY,
+                        model_id TEXT NOT NULL,
+                        updated_at INTEGER NOT NULL
+                    )
+                    """);
             ensureConversationModelColumn(connection);
         }
         seedDefaults();
@@ -276,6 +285,67 @@ public class LlmConfigStore {
         } catch (SQLException e) {
             throw new IllegalStateException("delete llm model failed", e);
         }
+    }
+
+    /* ==================== agent binding ==================== */
+
+    public synchronized String agentModel(String agentId) {
+        if (agentId == null || agentId.isBlank()) {
+            return null;
+        }
+        try (Connection connection = connect();
+             PreparedStatement ps = connection.prepareStatement("SELECT model_id FROM llm_agent_binding WHERE agent_id=?")) {
+            ps.setString(1, agentId);
+            try (ResultSet rs = ps.executeQuery()) {
+                return rs.next() ? rs.getString("model_id") : null;
+            }
+        } catch (SQLException e) {
+            throw new IllegalStateException("get agent model failed", e);
+        }
+    }
+
+    public synchronized void setAgentModel(String agentId, String modelId) {
+        if (modelId == null || modelId.isBlank()) {
+            try (Connection connection = connect();
+                 PreparedStatement ps = connection.prepareStatement("DELETE FROM llm_agent_binding WHERE agent_id=?")) {
+                ps.setString(1, agentId);
+                ps.executeUpdate();
+            } catch (SQLException e) {
+                throw new IllegalStateException("clear agent model failed", e);
+            }
+            return;
+        }
+        try (Connection connection = connect();
+             PreparedStatement ps = connection.prepareStatement(
+                     "INSERT INTO llm_agent_binding(agent_id,model_id,updated_at) VALUES(?,?,?) "
+                             + "ON CONFLICT(agent_id) DO UPDATE SET model_id=excluded.model_id, updated_at=excluded.updated_at")) {
+            ps.setString(1, agentId);
+            ps.setString(2, modelId);
+            ps.setLong(3, System.currentTimeMillis());
+            ps.executeUpdate();
+        } catch (SQLException e) {
+            throw new IllegalStateException("set agent model failed", e);
+        }
+    }
+
+    public synchronized List<Map<String, Object>> agentBindings() {
+        List<Map<String, Object>> result = new ArrayList<>();
+        try (Connection connection = connect();
+             PreparedStatement ps = connection.prepareStatement(
+                     "SELECT agent_id,model_id,updated_at FROM llm_agent_binding ORDER BY agent_id")) {
+            try (ResultSet rs = ps.executeQuery()) {
+                while (rs.next()) {
+                    Map<String, Object> item = new LinkedHashMap<>();
+                    item.put("agentId", rs.getString("agent_id"));
+                    item.put("modelId", rs.getString("model_id"));
+                    item.put("updatedAt", rs.getLong("updated_at"));
+                    result.add(item);
+                }
+            }
+        } catch (SQLException e) {
+            throw new IllegalStateException("list agent bindings failed", e);
+        }
+        return result;
     }
 
     /* ==================== conversation binding ==================== */

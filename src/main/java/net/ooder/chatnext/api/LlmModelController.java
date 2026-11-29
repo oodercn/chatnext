@@ -79,6 +79,19 @@ public class LlmModelController {
         return value;
     }
 
+    @GetMapping("/agents")
+    public Map<String, Object> agentBindings() {
+        return Map.of("bindings", models.agentBindings());
+    }
+
+    /** 绑定智能体默认模型；modelId 为空表示清除绑定。 */
+    @PutMapping("/agents/{agentId}")
+    public Map<String, Object> bindAgent(@PathVariable String agentId, @RequestBody Map<String, String> body) {
+        String modelId = body == null ? null : body.get("modelId");
+        models.bindAgent(agentId, modelId);
+        return Map.of("ok", true, "agentId", agentId, "modelId", modelId == null ? "" : modelId);
+    }
+
     public record ProviderRequest(String name, String type, String baseUrl, String apiKey, Boolean enabled) {
     }
 

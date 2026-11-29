@@ -46,6 +46,7 @@ class LlmModelServiceTest {
         config.init();
         llm = new CaptureLlm();
         service = new LlmModelService(config, conversations, llm, legacy);
+        service.refreshRegistry();
     }
 
     @Test
@@ -90,6 +91,42 @@ class LlmModelServiceTest {
         assertTrue(result.ok());
         assertEquals("gpt-4o-mini", llm.last.model());
         assertEquals("sk-secret", llm.last.apiKey());
+    }
+
+    @Test
+    void agentBindingOverridesDefaultButLosesToConversation() {
+        Map<String, Object> provider = service.createProvider("Agent 供应商", "ollama",
+                "http://localhost:11434/v1", "", true);
+        Map<String, Object> model = service.createModel((String) provider.get("id"), "qwen2.5:7b",
+                "Qwen 7B", 0.3, null, true);
+        String modelId = (String) model.get("id");
+
+        service.bindAgent("general", modelId);
+        Conversation conversation = conversations.createConversation("agent 绑定");
+
+        var byAgent = service.resolve(conversation.id(), "general", null);
+        assertEquals(modelId, byAgent.modelId());
+
+        var otherAgent = service.resolve(conversation.id(), "example", null);
+        assertEquals("default", otherAgent.modelId());
+
+        service.bindConversation(conversation.id(), "default");
+        var byConversation = service.resolve(conversation.id(), "general", null);
+        assertEquals("default", byConversation.modelId());
+    }
+
+    @Test
+    void fallbackPicksAnotherProvider() {
+        Map<String, Object> provider = service.createProvider("备用", "ollama",
+                "http://localhost:11434/v1", "", true);
+        Map<String, Object> model = service.createModel((String) provider.get("id"), "qwen2.5:1.5b",
+                "Qwen 1.5B", 0.2, null, true);
+        service.refreshRegistry();
+
+        var primary = service.resolve(null, null);
+        var fallback = service.fallback(primary);
+        assertTrue(fallback != null, "expected a fallback model");
+        assertEquals((String) model.get("id"), fallback.modelId());
     }
 
     static class CaptureLlm implements LlmClient {

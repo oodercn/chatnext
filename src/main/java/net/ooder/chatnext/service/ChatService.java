@@ -107,7 +107,7 @@ public class ChatService {
         Conversation conversation = resolveConversation(conversationId, userText);
         AtomicBoolean cancelled = streams.register(conversation.id());
         try {
-            LlmModelService.ResolvedModel resolved = modelService.resolve(conversation.id(), null);
+            LlmModelService.ResolvedModel resolved = modelService.resolve(conversation.id(), agentId, null);
             LlmSettings settings = resolved.toSettings();
             Message userMessage = store.addMessage(conversation.id(), "user", userText);
             Map<String, Object> connected = new LinkedHashMap<>();
@@ -145,6 +145,19 @@ public class ChatService {
                 } catch (CancelledException e) {
                     stopped = true;
                     break;
+                } catch (Exception e) {
+                    // 还没产出任何 token 时，按 SDK 路由尝试备用模型
+                    if (partial.length() > 0) {
+                        throw e;
+                    }
+                    LlmModelService.ResolvedModel fallback = modelService.fallback(resolved);
+                    if (fallback == null) {
+                        throw e;
+                    }
+                    resolved = fallback;
+                    settings = fallback.toSettings();
+                    sink.event("progress", Map.of("text", "主模型不可用，已切换 " + fallback.modelName()));
+                    result = llm.chatStream(settings, messages, toolDefinitions, listener(sink, cancelled, partial));
                 }
 
                 if (result.toolCalls().isEmpty()) {
