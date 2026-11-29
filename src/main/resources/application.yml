@@ -6,6 +6,10 @@ server:
 spring:
   application:
     name: chatnext
+  autoconfigure:
+    # 直接使用 llm-sdk 的 OpenAiCompatibleDriver，不需要平台的 UnifiedLlm 自动配置
+    exclude:
+      - net.ooder.sdk.llm.config.UnifiedLlmAutoConfiguration
   mvc:
     async:
       request-timeout: ${CHATNEXT_SSE_TIMEOUT_MS:300000}

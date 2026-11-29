@@ -213,8 +213,8 @@ public class ChatService {
     }
 
     private Conversation resolveConversation(String conversationId, String userText) {
-        Conversation conversation = conversationId == null || conversationId.isBlank()
-                ? null : store.getConversation(conversationId);
+        String normalizedId = normalizeConversationId(conversationId);
+        Conversation conversation = normalizedId == null ? null : store.getConversation(normalizedId);
         if (conversation == null) {
             return store.createConversation(titleOf(userText));
         }
@@ -224,6 +224,22 @@ public class ChatService {
         }
         store.touchConversation(conversation.id(), conversation.title());
         return conversation;
+    }
+
+    /**
+     * Normalizes the incoming conversation id through the Ooder 5.0 context-spi
+     * contract (flat addressing, no traversal, ASCII-safe).
+     */
+    private String normalizeConversationId(String conversationId) {
+        if (conversationId == null || conversationId.isBlank()) {
+            return null;
+        }
+        try {
+            return net.ooder.sdk.context.ContextAddress.normalizeToken(conversationId, "conversation");
+        } catch (RuntimeException e) {
+            log.warn("invalid conversationId ignored: {}", conversationId);
+            return null;
+        }
     }
 
     private void executeTool(String conversationId, ToolCall call, List<Map<String, Object>> messages, ChatEventSink sink) {

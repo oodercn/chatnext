@@ -1,5 +1,14 @@
 # Changelog
 
+## [5.0.1] - 2026-11-29
+
+### Changed
+
+- LLM 客户端切换为 5.0 基线 `net.ooder:llm-sdk:5.0.0` 的 `OpenAiCompatibleDriver`。
+- 会话地址归一化使用 5.0 基线 `net.ooder:context-spi:5.0.0` 的 `ContextAddress`。
+- 排除 `llm-sdk` 从父 POM 继承的 `ooder-workflow`，避免引入 `iot-webclient` Web 链路。
+- 关闭平台 `UnifiedLlmAutoConfiguration`，chatnext 只保留自己的 LLM 配置。
+
 ## [5.0.0] - 2026-11-29
 
 ### Added

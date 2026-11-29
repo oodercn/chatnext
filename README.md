@@ -5,6 +5,7 @@
 ## MVP 范围
 
 - 流式对话（SSE，GET 与 POST 两种入口）
+- 依赖 5.0 基线：`net.ooder:llm-sdk:5.0.0`、`net.ooder:context-spi:5.0.0`
 - 单用户固定令牌
 - 本地 SQLite 会话、消息与任务事件
 - 内置 Ollama + 外接 OpenAI 兼容接口
@@ -106,7 +107,7 @@ SSE 事件见 [contracts/events.contract.json](contracts/events.contract.json) �
 <dependency>
     <groupId>net.ooder</groupId>
     <artifactId>chatnext</artifactId>
-    <version>5.0.0</version>
+    <version>5.0.1</version>
 </dependency>
 ```
 

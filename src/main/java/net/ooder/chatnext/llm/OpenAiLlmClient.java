@@ -1,19 +1,25 @@
 package net.ooder.chatnext.llm;
 
-import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import net.ooder.chatnext.model.LlmResult;
 import net.ooder.chatnext.model.LlmSettings;
-import net.ooder.chatnext.model.ToolCall;
+import net.ooder.sdk.drivers.llm.LlmDriver;
+import net.ooder.sdk.drivers.llm.OpenAiCompatibleDriver;
+import net.ooder.sdk.llm.model.ChatMessage;
+import net.ooder.sdk.llm.model.DriverChatRequest;
+import net.ooder.sdk.llm.model.DriverChatResponse;
+import net.ooder.sdk.llm.model.FunctionCall;
+import net.ooder.sdk.llm.model.FunctionDefinition;
+import net.ooder.sdk.llm.model.JsonSchema;
+import net.ooder.sdk.llm.model.ToolCall;
+import net.ooder.sdk.llm.model.ToolDefinition;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Component;
 
-import java.io.BufferedReader;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
-import java.io.InputStreamReader;
 import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
@@ -24,13 +30,25 @@ import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.TreeMap;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.ExecutionException;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.TimeoutException;
 
+/**
+ * LLM client backed by the Ooder 5.0 baseline ({@code net.ooder:llm-sdk}).
+ *
+ * <p>The former hand-written OpenAI SSE parser is replaced by the SDK's
+ * {@link OpenAiCompatibleDriver}; this class only adapts chatnext's request
+ * model to the SDK model and maps streaming callbacks back to
+ * {@link LlmListener}.</p>
+ */
 @Component
 public class OpenAiLlmClient implements LlmClient {
 
     private static final Logger log = LoggerFactory.getLogger(OpenAiLlmClient.class);
     private static final int MAX_ERROR_BODY = 4096;
+    private static final int STREAM_TIMEOUT_SECONDS = 180;
 
     private final ObjectMapper mapper;
     private final HttpClient http;
@@ -48,167 +66,167 @@ public class OpenAiLlmClient implements LlmClient {
                                 List<Map<String, Object>> messages,
                                 List<Map<String, Object>> tools,
                                 LlmListener listener) throws Exception {
-        Map<String, Object> body = new LinkedHashMap<>();
-        body.put("model", settings.model());
-        body.put("messages", messages);
-        body.put("stream", true);
-        if (settings.temperature() != null) {
-            body.put("temperature", settings.temperature());
-        }
-        if (tools != null && !tools.isEmpty()) {
-            body.put("tools", tools);
-        }
+        LlmDriver driver = new OpenAiCompatibleDriver("openai-compatible", "5.0.0");
+        LlmDriver.LlmConfig config = new LlmDriver.LlmConfig();
+        config.setBaseUrl(settings.baseUrl());
+        config.setModel(settings.model());
+        // Ollama ignores the key, but the SDK driver requires a non-blank value.
+        String apiKey = settings.apiKey();
+        config.setApiKey(apiKey == null || apiKey.isBlank() ? "local" : apiKey);
+        config.setTemperature(settings.temperature() == null ? 0.2d : settings.temperature());
+        config.setTimeout(STREAM_TIMEOUT_SECONDS * 1000);
+        driver.init(config);
 
-        HttpRequest.Builder builder = HttpRequest.newBuilder(URI.create(settings.endpoint()))
-                .timeout(Duration.ofSeconds(180))
-                .header("Content-Type", "application/json")
-                .header("Accept", "text/event-stream, application/json")
-                .POST(HttpRequest.BodyPublishers.ofString(mapper.writeValueAsString(body), StandardCharsets.UTF_8));
-        if (!settings.apiKey().isBlank()) {
-            builder.header("Authorization", "Bearer " + settings.apiKey());
-        }
+        try {
+            DriverChatRequest request = DriverChatRequest.create(settings.model(), toSdkMessages(messages));
+            request.setTemperature(config.getTemperature());
+            if (tools != null && !tools.isEmpty()) {
+                request.setTools(toSdkTools(tools));
+            }
+            CompletableFuture<DriverChatResponse> future = driver.chatStream(request,
+                    new LlmDriver.ChatStreamHandler() {
+                        @Override
+                        public void onToken(String token) {
+                            if (token != null && !token.isEmpty() && listener != null) {
+                                listener.onToken(token);
+                            }
+                        }
 
-        HttpResponse<InputStream> response = http.send(builder.build(), HttpResponse.BodyHandlers.ofInputStream());
-        if (response.statusCode() != 200) {
-            String error = readLimited(response.body(), MAX_ERROR_BODY);
-            throw new IOException("LLM HTTP " + response.statusCode() + ": " + error);
-        }
-        String contentType = response.headers().firstValue("content-type").orElse("");
-        if (contentType.contains("text/event-stream")) {
-            return parseSse(response.body(), listener);
-        }
-        return parseJson(response.body());
-    }
+                        @Override
+                        public void onReasoning(String reasoning) {
+                            if (reasoning != null && !reasoning.isEmpty() && listener != null) {
+                                listener.onThinking(reasoning);
+                            }
+                        }
 
-    private LlmResult parseSse(InputStream stream, LlmListener listener) throws IOException {
-        StringBuilder content = new StringBuilder();
-        Map<Integer, ToolCallAccumulator> calls = new TreeMap<>();
-        try (BufferedReader reader = new BufferedReader(new InputStreamReader(stream, StandardCharsets.UTF_8))) {
-            String line;
-            while ((line = reader.readLine()) != null) {
-                if (line.isEmpty() || line.startsWith(":")) {
-                    continue;
-                }
-                if (!line.startsWith("data:")) {
-                    continue;
-                }
-                String data = line.substring(5).trim();
-                if (data.isEmpty()) {
-                    continue;
-                }
-                if ("[DONE]".equals(data)) {
-                    break;
-                }
-                JsonNode node = mapper.readTree(data);
-                JsonNode choices = node.path("choices");
-                if (!choices.isArray() || choices.isEmpty()) {
-                    continue;
-                }
-                JsonNode delta = choices.get(0).path("delta");
-                appendText(delta, "content", content, listener, true);
-                appendText(delta, "reasoning_content", null, listener, false);
-                JsonNode toolCalls = delta.get("tool_calls");
-                if (toolCalls != null && toolCalls.isArray()) {
-                    for (int i = 0; i < toolCalls.size(); i++) {
-                        JsonNode call = toolCalls.get(i);
-                        int index = call.has("index") ? call.path("index").asInt(i) : i;
-                        ToolCallAccumulator accumulator = calls.computeIfAbsent(index, k -> new ToolCallAccumulator());
-                        if (call.hasNonNull("id")) {
-                            accumulator.id = call.path("id").asText();
+                        @Override
+                        public void onMessage(ChatMessage message) {
+                            // Streaming deltas are handled by onToken/onReasoning.
                         }
-                        JsonNode function = call.path("function");
-                        if (function.hasNonNull("name")) {
-                            accumulator.name = function.path("name").asText();
+
+                        @Override
+                        public void onComplete(DriverChatResponse response) {
+                            // Result is read from the future.
                         }
-                        if (function.hasNonNull("arguments")) {
-                            accumulator.arguments.append(function.path("arguments").asText());
+
+                        @Override
+                        public void onError(Throwable error) {
+                            log.debug("llm stream error: {}", error == null ? "" : error.getMessage());
                         }
+                    });
+
+            DriverChatResponse response;
+            try {
+                response = future.get(STREAM_TIMEOUT_SECONDS, TimeUnit.SECONDS);
+            } catch (ExecutionException e) {
+                rethrowCancellation(e);
+                throw new IOException("LLM stream failed: " + rootMessage(e), e);
+            } catch (TimeoutException e) {
+                throw new IOException("LLM stream timed out after " + STREAM_TIMEOUT_SECONDS + "s", e);
+            }
+
+            String content = "";
+            List<net.ooder.chatnext.model.ToolCall> toolCalls = new ArrayList<>();
+            if (response != null && response.getMessage() != null) {
+                ChatMessage message = response.getMessage();
+                content = message.getContent() == null ? "" : message.getContent();
+                if (message.getToolCalls() != null) {
+                    for (ToolCall call : message.getToolCalls()) {
+                        String name = call.getFunction() == null ? "" : call.getFunction().getName();
+                        if (name == null || name.isBlank()) {
+                            continue;
+                        }
+                        String arguments = call.getFunction().getArguments() == null
+                                ? "{}" : call.getFunction().getArguments();
+                        String id = call.getId() == null || call.getId().isBlank()
+                                ? "call_" + Integer.toHexString((name + arguments).hashCode())
+                                : call.getId();
+                        toolCalls.add(new net.ooder.chatnext.model.ToolCall(id, name, arguments));
                     }
                 }
             }
-        }
-        return new LlmResult(content.toString(), toToolCalls(calls));
-    }
-
-    private void appendText(JsonNode delta, String field, StringBuilder content,
-                            LlmListener listener, boolean token) {
-        JsonNode value = delta.get(field);
-        if (value == null || value.isNull()) {
-            return;
-        }
-        String text = value.asText();
-        if (text == null || text.isEmpty()) {
-            return;
-        }
-        if (token && content != null) {
-            content.append(text);
-            if (listener != null) {
-                listener.onToken(text);
-            }
-        } else if (listener != null) {
-            listener.onThinking(text);
-        }
-    }
-
-    private LlmResult parseJson(InputStream stream) throws IOException {
-        JsonNode root = mapper.readTree(readLimited(stream, 2 * 1024 * 1024));
-        JsonNode choices = root.path("choices");
-        if (!choices.isArray() || choices.isEmpty()) {
-            throw new IOException("LLM response missing choices");
-        }
-        JsonNode message = choices.get(0).path("message");
-        String content = message.path("content").asText("");
-        List<Map<String, Object>> toolCalls = new ArrayList<>();
-        JsonNode calls = message.get("tool_calls");
-        if (calls != null && calls.isArray()) {
-            for (JsonNode call : calls) {
-                Map<String, Object> value = new LinkedHashMap<>();
-                value.put("id", call.path("id").asText());
-                value.put("name", call.path("function").path("name").asText());
-                value.put("arguments", call.path("function").path("arguments").asText());
-                toolCalls.add(value);
+            return new LlmResult(content, toolCalls);
+        } finally {
+            try {
+                driver.close();
+            } catch (Exception e) {
+                log.debug("close llm driver failed: {}", e.getMessage());
             }
         }
-        List<ToolCall> result = new ArrayList<>();
-        for (Map<String, Object> call : toolCalls) {
-            result.add(new ToolCall(String.valueOf(call.get("id")), String.valueOf(call.get("name")),
-                    String.valueOf(call.get("arguments"))));
-        }
-        return new LlmResult(content, result);
     }
 
-    private List<ToolCall> toToolCalls(Map<Integer, ToolCallAccumulator> calls) {
-        List<ToolCall> result = new ArrayList<>();
-        for (ToolCallAccumulator accumulator : calls.values()) {
-            if (accumulator.name == null || accumulator.name.isBlank()) {
+    private List<ChatMessage> toSdkMessages(List<Map<String, Object>> messages) {
+        List<ChatMessage> result = new ArrayList<>();
+        if (messages == null) {
+            return result;
+        }
+        for (Map<String, Object> message : messages) {
+            String role = stringValue(message.get("role"));
+            String content = stringValue(message.get("content"));
+            if ("assistant".equals(role) && message.get("tool_calls") instanceof List<?> calls) {
+                List<ToolCall> sdkCalls = new ArrayList<>();
+                for (Object item : calls) {
+                    if (!(item instanceof Map<?, ?> call)) {
+                        continue;
+                    }
+                    Object function = call.get("function");
+                    String name = "";
+                    String arguments = "{}";
+                    if (function instanceof Map<?, ?> fn) {
+                        name = stringValue(fn.get("name"));
+                        arguments = stringValue(fn.get("arguments"));
+                    }
+                    sdkCalls.add(ToolCall.builder()
+                            .id(stringValue(call.get("id")))
+                            .type("function")
+                            .function(FunctionCall.builder().name(name).arguments(arguments).build())
+                            .build());
+                }
+                result.add(ChatMessage.builder()
+                        .role("assistant")
+                        .content(content)
+                        .toolCalls(sdkCalls)
+                        .build());
                 continue;
             }
-            String id = (accumulator.id == null || accumulator.id.isBlank())
-                    ? "call_" + Integer.toHexString((accumulator.name + accumulator.arguments).hashCode())
-                    : accumulator.id;
-            result.add(new ToolCall(id, accumulator.name, accumulator.arguments.toString()));
+            if ("tool".equals(role)) {
+                result.add(ChatMessage.builder()
+                        .role("tool")
+                        .content(content)
+                        .toolCallId(stringValue(message.get("tool_call_id")))
+                        .build());
+                continue;
+            }
+            result.add(new ChatMessage(role == null ? "user" : role, content == null ? "" : content));
         }
         return result;
     }
 
-    private String readLimited(InputStream stream, int max) throws IOException {
-        try (stream; ByteArrayOutputStream output = new ByteArrayOutputStream()) {
-            byte[] buffer = new byte[4096];
-            int total = 0;
-            int read;
-            while ((read = stream.read(buffer)) != -1) {
-                int allowed = Math.min(read, max - total);
-                if (allowed <= 0) {
-                    break;
-                }
-                output.write(buffer, 0, allowed);
-                total += allowed;
-                if (total >= max) {
-                    break;
-                }
+    private List<ToolDefinition> toSdkTools(List<Map<String, Object>> tools) {
+        List<ToolDefinition> result = new ArrayList<>();
+        for (Map<String, Object> tool : tools) {
+            if (tool == null || !(tool.get("function") instanceof Map<?, ?> function)) {
+                continue;
             }
-            return output.toString(StandardCharsets.UTF_8);
+            JsonSchema schema = null;
+            if (function.get("parameters") instanceof Map<?, ?> parameters) {
+                schema = JsonSchema.builder()
+                        .type(stringValue(parameters.get("type")))
+                        .properties(asMap(parameters.get("properties")))
+                        .required(asStringList(parameters.get("required")))
+                        .additionalProperties(asBoolean(parameters.get("additionalProperties")))
+                        .build();
+            }
+            result.add(ToolDefinition.builder()
+                    .type("function")
+                    .function(FunctionDefinition.builder()
+                            .name(stringValue(function.get("name")))
+                            .description(stringValue(function.get("description")))
+                            .parameters(schema)
+                            .build())
+                    .build());
         }
+        return result;
     }
 
     @Override
@@ -245,9 +263,75 @@ public class OpenAiLlmClient implements LlmClient {
         }
     }
 
-    private static final class ToolCallAccumulator {
-        private String id;
-        private String name;
-        private final StringBuilder arguments = new StringBuilder();
+    /**
+     * The SDK driver wraps listener failures in a RuntimeException; if the
+     * listener asked to stop (ChatService cancellation), rethrow the original
+     * exception so the stop path still works.
+     */
+    private void rethrowCancellation(Throwable error) {
+        Throwable current = error;
+        while (current != null) {
+            if ("CancelledException".equals(current.getClass().getSimpleName())) {
+                if (current instanceof RuntimeException runtime) {
+                    throw runtime;
+                }
+                throw new IllegalStateException(current);
+            }
+            current = current.getCause() == current ? null : current.getCause();
+        }
+    }
+
+    private String rootMessage(Throwable error) {
+        Throwable current = error;
+        while (current.getCause() != null && current.getCause() != current) {
+            current = current.getCause();
+        }
+        String message = current.getMessage();
+        return message == null || message.isBlank() ? current.getClass().getSimpleName() : message;
+    }
+
+    private String readLimited(InputStream stream, int max) throws IOException {
+        try (stream; ByteArrayOutputStream output = new ByteArrayOutputStream()) {
+            byte[] buffer = new byte[4096];
+            int total = 0;
+            int read;
+            while ((read = stream.read(buffer)) != -1) {
+                int allowed = Math.min(read, max - total);
+                if (allowed <= 0) {
+                    break;
+                }
+                output.write(buffer, 0, allowed);
+                total += allowed;
+                if (total >= max) {
+                    break;
+                }
+            }
+            return output.toString(StandardCharsets.UTF_8);
+        }
+    }
+
+    @SuppressWarnings("unchecked")
+    private Map<String, Object> asMap(Object value) {
+        return value instanceof Map<?, ?> map ? (Map<String, Object>) map : Map.of();
+    }
+
+    private List<String> asStringList(Object value) {
+        List<String> result = new ArrayList<>();
+        if (value instanceof List<?> list) {
+            for (Object item : list) {
+                if (item != null) {
+                    result.add(String.valueOf(item));
+                }
+            }
+        }
+        return result;
+    }
+
+    private Boolean asBoolean(Object value) {
+        return value instanceof Boolean bool ? bool : null;
+    }
+
+    private String stringValue(Object value) {
+        return value == null ? null : String.valueOf(value);
     }
 }
