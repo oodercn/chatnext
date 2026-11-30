@@ -1,0 +1,14 @@
+{
+  "name": "chatnext-e2e",
+  "version": "0.1.0",
+  "private": true,
+  "description": "chatnext Playwright 端到端测试（使用内置 mock LLM，无需真实模型）",
+  "scripts": {
+    "test": "playwright test",
+    "test:headed": "playwright test --headed",
+    "report": "playwright show-report report"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.49.1"
+  }
+}

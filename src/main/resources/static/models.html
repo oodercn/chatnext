@@ -1,0 +1,114 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>chatnext · 模型管理</title>
+    <link rel="icon" href="data:,">
+    <style>
+        :root { color-scheme: dark; }
+        * { box-sizing: border-box; }
+        body { margin: 0; background: #0b0d12; color: #e6e8ee; font: 14px/1.6 "Segoe UI", "PingFang SC", sans-serif; }
+        a { color: #7aa2ff; }
+        header { display: flex; align-items: center; gap: 12px; padding: 16px 24px; border-bottom: 1px solid #1e2330; }
+        header h1 { font-size: 16px; margin: 0; flex: 1; }
+        main { padding: 20px 24px 60px; max-width: 1080px; margin: 0 auto; }
+        section { margin-bottom: 32px; }
+        h2 { font-size: 15px; margin: 0 0 12px; color: #c9d1e6; }
+        table { width: 100%; border-collapse: collapse; margin-bottom: 12px; }
+        th, td { text-align: left; padding: 8px 10px; border-bottom: 1px solid #1c2130; font-size: 13px; vertical-align: middle; }
+        th { color: #8b95ad; font-weight: 500; }
+        td.actions { white-space: nowrap; }
+        button { background: #1b2130; color: #dfe5f2; border: 1px solid #2a3145; border-radius: 6px; padding: 4px 10px;
+            cursor: pointer; font-size: 12px; }
+        button:hover { background: #232b3d; }
+        button.primary { background: #2f6df6; border-color: #2f6df6; color: #fff; }
+        button.danger:hover { border-color: #c94a4a; color: #ff9a9a; }
+        form { display: flex; flex-wrap: wrap; gap: 10px; align-items: flex-end; background: #10141d; border: 1px solid #1c2130;
+            border-radius: 10px; padding: 14px; }
+        label { display: flex; flex-direction: column; gap: 4px; font-size: 12px; color: #8b95ad; }
+        input, select { background: #0b0f17; color: #e6e8ee; border: 1px solid #2a3145; border-radius: 6px; padding: 6px 8px; font-size: 13px; }
+        input[type="checkbox"] { width: 16px; height: 16px; }
+        .msg { font-size: 12px; min-height: 18px; color: #8b95ad; }
+        .msg.error { color: #ff8d8d; }
+        .msg.ok { color: #6ee7a8; }
+        .muted { color: #8b95ad; }
+        .token-bar { display: none; gap: 8px; align-items: center; }
+        .token-bar.show { display: flex; }
+    </style>
+</head>
+<body>
+<header>
+    <h1>模型管理</h1>
+    <div class="token-bar" id="tokenBar">
+        <input id="tokenInput" placeholder="访问令牌" type="password">
+        <button id="tokenSave" class="primary">保存令牌</button>
+    </div>
+    <a href="/lite.html">返回工作台</a>
+</header>
+
+<main>
+    <section>
+        <h2>供应商</h2>
+        <table>
+            <thead>
+            <tr><th>名称</th><th>类型</th><th>Base URL</th><th>API Key</th><th>启用</th><th>操作</th></tr>
+            </thead>
+            <tbody id="providerRows"><tr><td colspan="6" class="muted">加载中…</td></tr></tbody>
+        </table>
+        <form id="providerForm">
+            <input type="hidden" id="providerId">
+            <label>名称<input id="providerName" required placeholder="Ollama 本地"></label>
+            <label>类型
+                <select id="providerType">
+                    <option value="ollama">ollama</option>
+                    <option value="openai">openai</option>
+                    <option value="openai-compatible">openai-compatible</option>
+                </select>
+            </label>
+            <label>Base URL<input id="providerBaseUrl" required placeholder="http://localhost:11434/v1"></label>
+            <label>API Key<input id="providerApiKey" placeholder="留空表示不修改"></label>
+            <label>启用<input id="providerEnabled" type="checkbox" checked></label>
+            <button type="submit" class="primary" id="providerSubmit">新增供应商</button>
+            <button type="button" id="providerReset">清空</button>
+        </form>
+        <div class="msg" id="providerMsg"></div>
+    </section>
+
+    <section>
+        <h2>模型</h2>
+        <table>
+            <thead>
+            <tr><th>显示名</th><th>模型名</th><th>供应商</th><th>温度</th><th>Max Tokens</th><th>启用</th><th>操作</th></tr>
+            </thead>
+            <tbody id="modelRows"><tr><td colspan="7" class="muted">加载中…</td></tr></tbody>
+        </table>
+        <form id="modelForm">
+            <input type="hidden" id="modelId">
+            <label>供应商<select id="modelProvider" required></select></label>
+            <label>模型名<input id="modelName" required placeholder="qwen2.5:7b"></label>
+            <label>显示名<input id="modelDisplayName" placeholder="Qwen 2.5 7B"></label>
+            <label>温度<input id="modelTemperature" type="number" step="0.1" min="0" max="2" value="0.2"></label>
+            <label>Max Tokens<input id="modelMaxTokens" type="number" min="1" value="2048"></label>
+            <label>启用<input id="modelEnabled" type="checkbox" checked></label>
+            <button type="submit" class="primary" id="modelSubmit">新增模型</button>
+            <button type="button" id="modelReset">清空</button>
+        </form>
+        <div class="msg" id="modelMsg"></div>
+    </section>
+
+    <section>
+        <h2>智能体默认模型</h2>
+        <table>
+            <thead>
+            <tr><th>智能体</th><th>说明</th><th>默认模型</th></tr>
+            </thead>
+            <tbody id="agentRows"><tr><td colspan="3" class="muted">加载中…</td></tr></tbody>
+        </table>
+        <div class="msg" id="agentMsg"></div>
+    </section>
+</main>
+
+<script src="/models.js"></script>
+</body>
+</html>

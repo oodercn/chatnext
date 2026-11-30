@@ -93,7 +93,7 @@ curl -X POST "https://gitee.com/api/v5/repos/ooderCN/chatnext/issues" \
 
 ## CORE-03 多模型配置与路由
 
-**标签**：`area/core` `prio/p0` `scope/5.1` · **状态：已完成（前端管理页待做）**
+**标签**：`area/core` `prio/p0` `scope/5.1` · **状态：已完成**
 
 **已完成（SDK）**
 
@@ -113,9 +113,8 @@ curl -X POST "https://gitee.com/api/v5/repos/ooderCN/chatnext/issues" \
 - lite 工作台新增模型下拉，切换即写入会话绑定
 - 保留 `/api/chat/settings/llm`，保存时同步 `default` 记录
 
-**待做**
-
-- 完整前端多模型管理页与 agent 绑定页（当前交付 API + lite 下拉）
+- 完整前端多模型管理页与 agent 绑定页：`/models.html` + `/models.js`（供应商/模型 CRUD、连通性测试、智能体默认模型绑定），lite 侧栏入口
+- 前端管理页与 e2e 覆盖：`e2e/tests/chat.spec.js`「模型管理页可新增供应商」
 
 **背景**：单配置是日常使用的第一道墙，也无法做降级。
 
@@ -303,17 +302,21 @@ curl -X POST "https://gitee.com/api/v5/repos/ooderCN/chatnext/issues" \
 
 ## TEST-03 前端 e2e
 
-**标签**：`area/test` `prio/p0` `scope/5.1`
+**标签**：`area/test` `prio/p0` `scope/5.1` · **状态：已完成（本地 6/6 通过）**
 
 **交付**
 
-- [ ] Playwright：新建会话、发消息、工具调用展示
-- [ ] 停止生成、切换模型、附件上传
-- [ ] 断线重连与历史恢复
+- [x] Playwright：新建会话、发消息、工具调用展示
+- [x] 停止生成、切换模型、附件上传（含附件列表查询）
+- [x] 刷新后恢复会话与历史消息
+- [x] 模型管理页新增供应商
+- [x] 内置 mock LLM（`e2e/mock-llm.js`），无需真实模型即可确定性运行
+- [x] CI `e2e` job：Node 20 + Chromium，报告与失败截图作为产物上传
 
 **验收**
 
-- 5 条主路径稳定通过，失败截图入 CI 产物
+- [x] 6 条路径全部通过（`e2e/tests/chat.spec.js`，本地 `npx playwright test`）
+- [x] 失败截图与 trace 入 CI 产物
 
 **依赖**：CORE-03、CORE-04、CORE-05
 

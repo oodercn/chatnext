@@ -20,6 +20,7 @@
 
 - `/`：完整 chatnext 工作台（会话侧栏、消息流、任务时间线、`@` 智能体、模型选择、LLM 设置）。
 - `/lite.html`：精简对话页，保留最小闭环演示。
+- `/models.html`：多模型管理页（供应商/模型 CRUD、连通性测试、智能体默认模型绑定）。
 
 首次打开可用 URL 注入令牌：`http://localhost:8080/?token=dev-token`；令牌保存在浏览器 localStorage 与 `access_token` Cookie。
 
@@ -125,6 +126,21 @@ SSE 事件见 [contracts/events.contract.json](contracts/events.contract.json) �
     <version>5.0.2</version>
 </dependency>
 ```
+
+## 测试
+
+```bash
+# 单元与契约测试（版本一致性、SSE 契约、沙箱越权）
+mvn test
+
+# 完整构建（跳过 GPG 签名，适合本地/CI 主分支）
+mvn -Dgpg.skip=true verify
+
+# 前端端到端（Playwright + 内置 mock LLM，需 Node 18+）
+cd e2e && npm ci && npx playwright test
+```
+
+e2e 说明见 [e2e/README.md](e2e/README.md)。
 
 发布状态与操作见 [docs/PUBLISHING.md](docs/PUBLISHING.md)。
 
